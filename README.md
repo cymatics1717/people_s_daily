@@ -1,13 +1,13 @@
 # 人民日报 PDF 下载与合并
 
-本项目按本地当前日期抓取《人民日报》和《人民日报海外版》的版面 PDF，分别合并为带树形书签的 PDF。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
+本项目按指定日期抓取《人民日报》和《人民日报海外版》的版面 PDF，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
 
 ## 处理流程
 
-1. 根据当前日期构造版面导航页地址，例如 `rmrb/pc/layout/YYYYMM/DD/node_01.html`；海外版使用 `rmrbhwb`。
+1. 根据选定日期构造版面导航页地址，例如 `rmrb/pc/layout/YYYYMM/DD/node_01.html`；海外版使用 `rmrbhwb`。
 2. 从导航页读取 `pageLink` 标记的版面链接，并发访问版面页面。
 3. 在版面页面中读取 PDF 下载链接，以及 `.news .news-list a` 内的新闻标题。
-4. 复用 HTTP 客户端并发下载 PDF，保存到 `downloads/`。并发上限为 16；下载失败会报告，合并时只使用成功下载的文件。
+4. 复用 HTTP 客户端并发下载 PDF，保存到 `YYYYMMDD/downloads/`。并发上限为 16；下载失败会报告，合并时只使用成功下载的文件。
 5. 按版面顺序合并 PDF。每个版面建立一级书签，版面中的每条新闻作为其二级书签；新闻书签跳转到对应版面 PDF 的首页。
 
 Python 合并时，若源 PDF 含有重复的 `/Ascent` 字典键，pypdf 会保留首个值并在写出时重建字典。程序只过滤这类重复提示并输出汇总，其他 pypdf 警告仍会显示；源 PDF 不会被修改。
@@ -21,6 +21,8 @@ uv venv
 source .venv/bin/activate
 uv pip install aiohttp aiofiles tqdm pypdf
 python get.py
+python get.py 20261214
+python get.py 2026-12-14
 ```
 
 ## Rust
@@ -29,12 +31,14 @@ python get.py
 
 ```bash
 cargo run --release
+cargo run --release -- 20261214
+cargo run --release -- 2026-12-14
 ```
 
 ## 输出
 
-- 单版 PDF 下载到 `downloads/`。
-- 合并文件写到项目根目录，文件名为 `人民日报-YYYYMMDD.pdf` 和 `人民日报-海外版-YYYYMMDD.pdf`。
+- 单版 PDF 下载到当前工作目录下的 `YYYYMMDD/downloads/`。
+- 合并文件写到当前工作目录下的 `YYYYMMDD/`，文件名为 `人民日报-YYYYMMDD.pdf` 和 `人民日报-海外版-YYYYMMDD.pdf`。
 - `cargo test` 运行 Rust 单元测试。
 
 ## PDF 对比结果（2026-12-14）

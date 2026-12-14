@@ -1,3 +1,4 @@
+import argparse
 import re
 import asyncio
 import logging
@@ -174,7 +175,7 @@ class AsyncPDFDownloader:
             ]
             return await asyncio.gather(*tasks)
 
-async def download_all_files(pdf_urls, page_titles, news_titles):
+async def download_all_files(pdf_urls, page_titles, news_titles, output_dir):
     # Example usage
     downloader = AsyncPDFDownloader(max_concurrent_downloads=16)
 
@@ -187,7 +188,7 @@ async def download_all_files(pdf_urls, page_titles, news_titles):
     # pdf_urls = [f'http://paper.people.com.cn/rmrb/images/2024-11/27/{i+1:02}/rmrb20241127{i+1:02}.pdf' for i in range(20)]
 
     # print('----------------\n'.join(pdf_urls))
-    results = await downloader.download_multiple_pdfs(pdf_urls)
+    results = await downloader.download_multiple_pdfs(pdf_urls, os.path.join(output_dir, "downloads"))
 
     # Print download results
     dest = []
@@ -255,7 +256,7 @@ async def mergeFiles(out_filename, files):
             ascent_filter.count,
         )
 
-async def getPDFsByDate(u):
+async def getPDFsByDate(u, output_dir):
         print(u)
         async with aiohttp.ClientSession() as session:
             pages_re = re.compile(r".*pageLink.* href=\"?(.*html?)\"?>(.*)</a>")
@@ -273,7 +274,7 @@ async def getPDFsByDate(u):
                 news_titles = [titles for _, titles in res]
                 for page, pdf_url in zip(pages, pdf_urls):
                     print(page, pdf_url)
-        return await download_all_files(pdf_urls, page_titles, news_titles)
+        return await download_all_files(pdf_urls, page_titles, news_titles, output_dir)
 
 async def listFiles(dt):
     return [f'downloads/rmrb{dt}{i+1:02}.pdf' for i in range(20)]
@@ -282,40 +283,45 @@ async def listFiles(dt):
 # http://paper.people.com.cn/rmrbhwb/html/2024-11/period.xml
 # http://paper.people.com.cn/rmrb/html/2024-11/period.xml
 
-async def downloadRMRB_HWB(d):
+async def downloadRMRB_HWB(d, output_dir):
     # http://paper.people.com.cn/rmrbhwb/html/2024-11/22/node_865.htm
     # http://paper.people.com.cn/rmrbhwb/pc/layout/202411/26/node_01.html
     # http://paper.people.com.cn/rmrbhwb/pc/layout/202503/21/node_01.html/
     # u = f'http://paper.people.com.cn/rmrbhwb/html/{d.year:04}-{d.month:02}/{d.day:02}/node_865.htm'
     u = f'http://paper.people.com.cn/rmrbhwb/pc/layout/{d.year:04}{d.month:02}/{d.day:02}/node_01.html'
-    files = await getPDFsByDate(u)
-    await mergeFiles(f'人民日报-海外版-{d.year:04}{d.month:02}{d.day:02}.pdf',files)
+    files = await getPDFsByDate(u, output_dir)
+    await mergeFiles(os.path.join(output_dir, f'人民日报-海外版-{d.year:04}{d.month:02}{d.day:02}.pdf'), files)
 
-async def downloadRMRB(d):
+async def downloadRMRB(d, output_dir):
     # http://paper.people.com.cn/rmrb/html/2024-11/25/nbs.D110000renmrb_01.htm
     # http://paper.people.com.cn/rmrb/pc/layout/202412/01/node_01.html
     u = f'http://paper.people.com.cn/rmrb/html/{d.year:04}-{d.month:02}/{d.day:02}/nbs.D110000renmrb_01.htm'
     u = f'http://paper.people.com.cn/rmrb/pc/layout/{d.year:04}{d.month:02}/{d.day:02}/node_01.html'
-    files = await getPDFsByDate(u)
+    files = await getPDFsByDate(u, output_dir)
     # files = await listFiles(dt)
-    await mergeFiles(f'人民日报-{d.year:04}{d.month:02}{d.day:02}.pdf',files)
+    await mergeFiles(os.path.join(output_dir, f'人民日报-{d.year:04}{d.month:02}{d.day:02}.pdf'), files)
+
+def parse_date(value):
+    if re.fullmatch(r"[0-9]{8}", value):
+        date_format = "%Y%m%d"
+    elif re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        date_format = "%Y-%m-%d"
+    else:
+        raise argparse.ArgumentTypeError("日期格式应为 YYYYMMDD 或 YYYY-MM-DD")
+    try:
+        return datetime.datetime.strptime(value, date_format).date()
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"无效日期: {value}") from error
+
 
 async def main():
-    d = datetime.datetime.now() - datetime.timedelta(days=0)
-    # d = datetime.datetime.strptime('2023-12-17', '%Y-%m-%d')
-    # for i in range(3,10):
-    #     d = datetime.datetime.now() - datetime.timedelta(days=i)
-    #     await downloadRMRB(d)
-
-    # for i in range(0,10):
-    #     d = datetime.datetime.now() - datetime.timedelta(days=i)
-    #     downloadHWB(d)
-    # d = datetime.datetime.strptime('2024-11-20', '%Y-%m-%d')
-    await downloadRMRB(d)
-    await downloadRMRB_HWB(d)
-    # u = f'http://paper.people.com.cn/rmrb/pc/layout/{d.year:04}{d.month:02}/{d.day:02}/node_01.html'
-    url_rmrbhwb = f'http://paper.people.com.cn/rmrbhwb/pc/layout/{d.year:04}{d.month:02}/period.xml'
-    url_rmrb = f'http://paper.people.com.cn/rmrb/pc/layout/{d.year:04}{d.month:02}/period.xml'
+    parser = argparse.ArgumentParser(description="下载并合并指定日期的人民日报 PDF")
+    parser.add_argument("date", nargs="?", type=parse_date, help="日期：YYYYMMDD 或 YYYY-MM-DD，默认为今天")
+    d = parser.parse_args().date or datetime.date.today()
+    output_dir = f"{d.year:04}{d.month:02}{d.day:02}"
+    os.makedirs(output_dir, exist_ok=True)
+    await downloadRMRB(d, output_dir)
+    await downloadRMRB_HWB(d, output_dir)
 
 
 # http://paper.people.com.cn/rmrbhwb/pc/layout/202412/period.xml

@@ -2,20 +2,26 @@ use std::{
     collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use anyhow::{Context, Result, anyhow, bail};
 use chrono::{Datelike, Local, NaiveDate};
 use futures_util::future::{join_all, try_join_all};
-use indicatif::{ProgressBar, ProgressStyle};
+use indicatif::{MultiProgress, ProgressBar, ProgressDrawTarget, ProgressFinish, ProgressStyle};
 use lopdf::{Bookmark, Dictionary, Document, Object, ObjectId};
 use reqwest::Client;
 use scraper::{Html, Selector};
-use tokio::{fs, io::AsyncWriteExt, sync::Semaphore};
+use tokio::{
+    fs,
+    io::{AsyncWriteExt, BufWriter},
+    sync::Semaphore,
+};
 use url::Url;
 
 const MAX_CONCURRENT_DOWNLOADS: usize = 16;
 const DOWNLOAD_DIR: &str = "downloads";
+const DOWNLOAD_WRITE_BUFFER_SIZE: usize = 64 * 1024;
 
 #[derive(Debug)]
 struct PageLink {
@@ -159,13 +165,106 @@ fn filename_from_url(url: &Url) -> Result<String> {
     Ok(filename)
 }
 
+const PROGRESS_REFRESH_HZ: u8 = 10;
+const SPINNER_TICK_INTERVAL: Duration = Duration::from_millis(120);
+
+struct DownloadProgress {
+    multi: MultiProgress,
+    overall: ProgressBar,
+    bar_style: ProgressStyle,
+    spinner_style: ProgressStyle,
+}
+
+impl DownloadProgress {
+    fn new(total_files: u64, draw_target: ProgressDrawTarget) -> Result<Self> {
+        let multi = MultiProgress::with_draw_target(draw_target);
+        let overall_style = ProgressStyle::with_template(
+            "{spinner:.green} {msg} [{wide_bar:.green/white}] {pos}/{len}",
+        )?;
+        let bar_style = ProgressStyle::with_template(
+            "  {msg:<40} [{wide_bar:.cyan/blue}] {bytes:>10}/{total_bytes:<10}",
+        )?;
+        let spinner_style =
+            ProgressStyle::with_template("  {spinner:.green} {msg:<40} {bytes:>10}")?;
+
+        let overall = ProgressBar::with_draw_target(Some(total_files), ProgressDrawTarget::hidden())
+            .with_style(overall_style)
+            .with_finish(ProgressFinish::AndClear);
+        overall.set_message("Downloading PDFs");
+        let overall = multi.add(overall);
+        overall.tick();
+        overall.enable_steady_tick(SPINNER_TICK_INTERVAL);
+
+        Ok(Self {
+            multi,
+            overall,
+            bar_style,
+            spinner_style,
+        })
+    }
+
+    fn start_file(&self, filename: &str, content_length: Option<u64>) -> ManagedProgressBar<'_> {
+        let style = match content_length {
+            Some(_) => self.bar_style.clone(),
+            None => self.spinner_style.clone(),
+        };
+        let bar = ProgressBar::with_draw_target(content_length, ProgressDrawTarget::hidden())
+            .with_style(style)
+            .with_finish(ProgressFinish::AndClear);
+        bar.set_message(filename.to_owned());
+        let bar = self.multi.add(bar);
+        bar.tick();
+        if content_length.is_none() {
+            bar.enable_steady_tick(SPINNER_TICK_INTERVAL);
+        }
+        ManagedProgressBar {
+            multi: &self.multi,
+            bar,
+        }
+    }
+}
+
+impl Drop for DownloadProgress {
+    fn drop(&mut self) {
+        self.overall.disable_steady_tick();
+        self.overall.finish_and_clear();
+        self.multi.remove(&self.overall);
+        let _ = self.multi.clear();
+    }
+}
+
+struct ManagedProgressBar<'a> {
+    multi: &'a MultiProgress,
+    bar: ProgressBar,
+}
+
+impl Drop for ManagedProgressBar<'_> {
+    fn drop(&mut self) {
+        self.bar.disable_steady_tick();
+        self.bar.finish_and_clear();
+        self.multi.remove(&self.bar);
+    }
+}
+
 async fn download_pdf(
     client: Client,
     link: PdfLink,
     output_dir: PathBuf,
     semaphore: Arc<Semaphore>,
+    progress: Arc<DownloadProgress>,
 ) -> Result<(String, Vec<String>, PathBuf)> {
     let _permit = semaphore.acquire_owned().await?;
+    let result = download_pdf_inner(client, link, output_dir, &progress).await;
+    progress.overall.inc(1);
+    result
+}
+
+async fn download_pdf_inner(
+    client: Client,
+    link: PdfLink,
+    output_dir: PathBuf,
+    progress: &DownloadProgress,
+) -> Result<(String, Vec<String>, PathBuf)> {
     let PdfLink {
         url,
         section_title,
@@ -181,28 +280,21 @@ async fn download_pdf(
         .error_for_status()
         .with_context(|| format!("download returned an error: {url}"))?;
 
-    let progress = match response.content_length() {
-        Some(size) => ProgressBar::new(size),
-        None => ProgressBar::new_spinner(),
-    };
-    progress.set_message(filename.clone());
-    progress.set_style(ProgressStyle::with_template(
-        "{spinner:.green} {msg} [{bar:40.cyan/blue}] {bytes}/{total_bytes}",
-    )?);
-    progress.enable_steady_tick(std::time::Duration::from_millis(100));
+    let file_progress = progress.start_file(&filename, response.content_length());
 
     let mut response = response;
-    let mut file = fs::File::create(&output_path)
+    let file = fs::File::create(&output_path)
         .await
         .with_context(|| format!("creating {}", output_path.display()))?;
+    let mut writer = BufWriter::with_capacity(DOWNLOAD_WRITE_BUFFER_SIZE, file);
     while let Some(chunk) = response.chunk().await? {
-        file.write_all(&chunk)
+        writer
+            .write_all(&chunk)
             .await
             .with_context(|| format!("writing {}", output_path.display()))?;
-        progress.inc(chunk.len() as u64);
+        file_progress.bar.inc(chunk.len() as u64);
     }
-    file.flush().await?;
-    progress.finish_with_message(format!("{filename} done"));
+    writer.flush().await?;
 
     Ok((section_title, news_titles, output_path))
 }
@@ -210,16 +302,30 @@ async fn download_pdf(
 async fn download_all_files(
     client: &Client,
     links: Vec<PdfLink>,
+    output_dir: &Path,
 ) -> Result<Vec<(String, Vec<String>, PathBuf)>> {
-    fs::create_dir_all(DOWNLOAD_DIR).await?;
+    let output_dir = output_dir.join(DOWNLOAD_DIR);
+    fs::create_dir_all(&output_dir).await?;
     let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_DOWNLOADS));
-    let output_dir = PathBuf::from(DOWNLOAD_DIR);
-    let downloads = links
-        .into_iter()
-        .map(|link| download_pdf(client.clone(), link, output_dir.clone(), semaphore.clone()));
+    let progress = Arc::new(DownloadProgress::new(
+        links.len() as u64,
+        ProgressDrawTarget::stderr_with_hz(PROGRESS_REFRESH_HZ),
+    )?);
+    let downloads = links.into_iter().map(|link| {
+        download_pdf(
+            client.clone(),
+            link,
+            output_dir.clone(),
+            semaphore.clone(),
+            progress.clone(),
+        )
+    });
+
+    let results = join_all(downloads).await;
+    drop(progress);
 
     let mut files = Vec::new();
-    for result in join_all(downloads).await {
+    for result in results {
         match result {
             Ok((section_title, news_titles, path)) => {
                 println!("Downloaded {}", path.display());
@@ -405,12 +511,13 @@ fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> R
     Ok(())
 }
 
-async fn download_and_merge(client: &Client, page_url: Url, output_name: String) -> Result<()> {
+async fn download_and_merge(client: &Client, page_url: Url, output_dir: &Path, output_name: String) -> Result<()> {
     println!("Fetching {page_url}");
     let urls = pdf_urls_for_date(client, page_url).await?;
-    let files = download_all_files(client, urls).await?;
-    merge_pdfs(&files, Path::new(&output_name))?;
-    println!("Merged PDF written to {output_name}");
+    let files = download_all_files(client, urls, output_dir).await?;
+    let output_path = output_dir.join(output_name);
+    merge_pdfs(&files, &output_path)?;
+    println!("Merged PDF written to {}", output_path.display());
     Ok(())
 }
 
@@ -437,30 +544,140 @@ async fn main() {
     }
 }
 
+const USAGE: &str = "Usage: people-pdf-downloader [--env-proxy] [YYYYMMDD|YYYY-MM-DD]";
+
+#[derive(Debug, PartialEq, Eq)]
+enum CliAction {
+    Help,
+    Run {
+        date: NaiveDate,
+        use_env_proxy: bool,
+    },
+}
+
+fn parse_args<I, S>(args: I, default_date: NaiveDate) -> Result<CliAction>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut date = None;
+    let mut use_env_proxy = false;
+
+    for arg in args {
+        let value = arg.as_ref();
+        match value {
+            "--help" | "-h" => return Ok(CliAction::Help),
+            "--env-proxy" => use_env_proxy = true,
+            _ if value.starts_with('-') || date.is_some() => bail!("{USAGE}"),
+            _ => date = Some(parse_date(value)?),
+        }
+    }
+
+    Ok(CliAction::Run {
+        date: date.unwrap_or(default_date),
+        use_env_proxy,
+    })
+}
+
 async fn run() -> Result<()> {
-    let client = Client::builder()
-        .user_agent("PeoplePDFDownloader/1.0")
-        .build()?;
-    let date = Local::now().date_naive();
+    let CliAction::Run {
+        date,
+        use_env_proxy,
+    } = parse_args(std::env::args().skip(1), Local::now().date_naive())?
+    else {
+        println!("{USAGE}");
+        return Ok(());
+    };
+
+    let mut client_builder = Client::builder().user_agent("PeoplePDFDownloader/1.0");
+    if !use_env_proxy {
+        // Match Python's aiohttp default (trust_env=False) so local proxy env vars don't throttle direct downloads.
+        client_builder = client_builder.no_proxy();
+    }
+    let client = client_builder.build()?;
 
     let rmrb_url = edition_url(date, false)?;
     let overseas_url = edition_url(date, true)?;
     let date_str = date.format("%Y%m%d");
+    let output_dir = PathBuf::from(date_str.to_string());
 
-    download_and_merge(&client, rmrb_url, format!("人民日报-{date_str}.pdf")).await?;
+    download_and_merge(&client, rmrb_url, &output_dir, format!("人民日报-{date_str}.pdf")).await?;
     download_and_merge(
         &client,
         overseas_url,
+        &output_dir,
         format!("人民日报-海外版-{date_str}.pdf"),
     )
     .await?;
     Ok(())
 }
 
+fn parse_date(value: &str) -> Result<NaiveDate> {
+    let format = match value.len() {
+        8 if value.bytes().all(|byte| byte.is_ascii_digit()) => "%Y%m%d",
+        10 if value.as_bytes()[4] == b'-'
+            && value.as_bytes()[7] == b'-'
+            && value.bytes().enumerate().all(|(index, byte)| {
+                index == 4 || index == 7 || byte.is_ascii_digit()
+            }) => "%Y-%m-%d",
+        _ => bail!("invalid date {value:?}: expected YYYYMMDD or YYYY-MM-DD"),
+    };
+    let date = NaiveDate::parse_from_str(value, format)
+        .with_context(|| format!("invalid date {value:?}: expected a valid calendar date"))?;
+    if !(1..=9999).contains(&date.year()) {
+        bail!("invalid date {value:?}: year must be between 0001 and 9999");
+    }
+    Ok(date)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::{fs as std_fs, time::SystemTime};
+
+    #[test]
+    fn parses_cli_flags_and_optional_date() {
+        let fallback = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        let explicit = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+
+        assert_eq!(
+            parse_args(["--help"], fallback).unwrap(),
+            CliAction::Help
+        );
+        assert_eq!(
+            parse_args(Vec::<&str>::new(), fallback).unwrap(),
+            CliAction::Run {
+                date: fallback,
+                use_env_proxy: false,
+            }
+        );
+        assert_eq!(
+            parse_args(["--env-proxy", "2024-02-29"], fallback).unwrap(),
+            CliAction::Run {
+                date: explicit,
+                use_env_proxy: true,
+            }
+        );
+        assert_eq!(
+            parse_args(["20240229", "--env-proxy"], fallback).unwrap(),
+            CliAction::Run {
+                date: explicit,
+                use_env_proxy: true,
+            }
+        );
+        assert!(parse_args(["--unknown"], fallback).is_err());
+        assert!(parse_args(["20240229", "20240301"], fallback).is_err());
+    }
+
+    #[test]
+    fn parses_and_validates_requested_dates() {
+        let expected = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+        assert_eq!(parse_date("20240229").unwrap(), expected);
+        assert_eq!(parse_date("2024-02-29").unwrap(), expected);
+        for invalid in ["20230229", "2024-2-29", "20241301", "00000101", "2024/02/29"] {
+            assert!(parse_date(invalid).is_err(), "{invalid}");
+        }
+    }
 
     #[test]
     fn resolves_relative_page_and_pdf_links() {
@@ -498,6 +715,117 @@ mod tests {
         )
         .unwrap();
         assert_eq!(titles, ["Headline one", "Headline two"]);
+    }
+
+    #[derive(Clone, Debug)]
+    struct MockTerm {
+        state: Arc<std::sync::Mutex<(usize, Vec<String>)>>,
+    }
+
+    impl MockTerm {
+        fn new() -> Self {
+            Self {
+                state: Arc::new(std::sync::Mutex::new((0, vec![String::new()]))),
+            }
+        }
+
+        fn lines(&self) -> Vec<String> {
+            self.state
+                .lock()
+                .unwrap()
+                .1
+                .iter()
+                .map(|line| line.trim_end().to_owned())
+                .filter(|line| !line.is_empty())
+                .collect()
+        }
+    }
+
+    impl indicatif::TermLike for MockTerm {
+        fn width(&self) -> u16 {
+            80
+        }
+
+        fn move_cursor_up(&self, n: usize) -> std::io::Result<()> {
+            let mut state = self.state.lock().unwrap();
+            state.0 = state.0.saturating_sub(n);
+            Ok(())
+        }
+
+        fn move_cursor_down(&self, n: usize) -> std::io::Result<()> {
+            let mut state = self.state.lock().unwrap();
+            state.0 += n;
+            while state.1.len() <= state.0 {
+                state.1.push(String::new());
+            }
+            Ok(())
+        }
+
+        fn move_cursor_right(&self, _n: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+
+        fn move_cursor_left(&self, _n: usize) -> std::io::Result<()> {
+            Ok(())
+        }
+
+        fn write_line(&self, s: &str) -> std::io::Result<()> {
+            let mut state = self.state.lock().unwrap();
+            let row = state.0;
+            state.1[row].push_str(s);
+            state.0 += 1;
+            if state.1.len() <= state.0 {
+                state.1.push(String::new());
+            }
+            Ok(())
+        }
+
+        fn write_str(&self, s: &str) -> std::io::Result<()> {
+            let mut state = self.state.lock().unwrap();
+            let row = state.0;
+            state.1[row].push_str(s);
+            Ok(())
+        }
+
+        fn clear_line(&self) -> std::io::Result<()> {
+            let mut state = self.state.lock().unwrap();
+            let row = state.0;
+            state.1[row].clear();
+            Ok(())
+        }
+
+        fn flush(&self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn download_progress_manages_known_and_unknown_sizes_cleanly() {
+        let term = MockTerm::new();
+        let progress =
+            DownloadProgress::new(2, ProgressDrawTarget::term_like(Box::new(term.clone())))
+                .unwrap();
+        {
+            let sized = progress.start_file("bad321e5-366d-4ce3-9e77-786ecf4389eb.pdf", Some(1024));
+            sized.bar.inc(512);
+            let unknown = progress.start_file("unknown-size.pdf", None);
+            unknown.bar.inc(256);
+
+            let lines = term.lines();
+            assert_eq!(lines.len(), 3, "lines: {lines:?}");
+            assert!(lines[0].contains("Downloading PDFs"), "{:?}", lines[0]);
+            assert!(lines[0].contains("0/2"), "{:?}", lines[0]);
+            assert!(
+                lines[1].contains("bad321e5-366d-4ce3-9e77-786ecf4389eb.pdf"),
+                "{:?}",
+                lines[1]
+            );
+            assert!(lines[2].contains("unknown-size.pdf"), "{:?}", lines[2]);
+        }
+        progress.overall.inc(2);
+        assert_eq!(progress.overall.position(), 2);
+        drop(progress);
+        assert!(term.lines().is_empty(), "remaining: {:?}", term.lines());
     }
 
     fn write_one_page_pdf(path: &Path, version: &str) -> Result<()> {
