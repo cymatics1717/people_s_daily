@@ -281,6 +281,13 @@ fn materialize_page_attributes(document: &mut Document, page_id: ObjectId) -> Re
     Ok(())
 }
 
+fn pdf_version_order(version: &str) -> Result<(u8, u8)> {
+    let (major, minor) = version
+        .split_once('.')
+        .with_context(|| format!("invalid PDF version: {version}"))?;
+    Ok((major.parse()?, minor.parse()?))
+}
+
 fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> Result<()> {
     if files.is_empty() {
         bail!("cannot merge an empty list of PDF files");
@@ -290,10 +297,19 @@ fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> R
     let mut objects = BTreeMap::new();
     let mut pages = Vec::new();
     let mut bookmarks = Vec::new();
+    let mut max_version: Option<(u8, u8, String)> = None;
 
     for (section_title, news_titles, path) in files {
         let mut source =
             Document::load(path).with_context(|| format!("opening PDF {}", path.display()))?;
+        let version_order = pdf_version_order(&source.version)
+            .with_context(|| format!("reading PDF version from {}", path.display()))?;
+        if max_version
+            .as_ref()
+            .is_none_or(|(major, minor, _)| version_order > (*major, *minor))
+        {
+            max_version = Some((version_order.0, version_order.1, source.version.clone()));
+        }
         let source_page_ids: Vec<_> = source.get_pages().into_values().collect();
         for page_id in &source_page_ids {
             materialize_page_attributes(&mut source, *page_id)?;
@@ -333,7 +349,8 @@ fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> R
     }
     let page_count = pages.len();
 
-    let mut merged = Document::with_version("1.5");
+    let (_, _, version) = max_version.context("no source PDF version was found")?;
+    let mut merged = Document::with_version(version);
     merged.objects = objects;
     merged.max_id = next_object_id.saturating_sub(1);
 
@@ -483,8 +500,8 @@ mod tests {
         assert_eq!(titles, ["Headline one", "Headline two"]);
     }
 
-    fn write_one_page_pdf(path: &Path) -> Result<()> {
-        let mut document = Document::with_version("1.5");
+    fn write_one_page_pdf(path: &Path, version: &str) -> Result<()> {
+        let mut document = Document::with_version(version);
         let pages_id = document.new_object_id();
         let page_id = document.new_object_id();
 
@@ -531,8 +548,8 @@ mod tests {
         let first = directory.join("first.pdf");
         let second = directory.join("second.pdf");
         let output = directory.join("merged.pdf");
-        write_one_page_pdf(&first).unwrap();
-        write_one_page_pdf(&second).unwrap();
+        write_one_page_pdf(&first, "1.4").unwrap();
+        write_one_page_pdf(&second, "1.5").unwrap();
 
         merge_pdfs(
             &[
@@ -551,7 +568,12 @@ mod tests {
         )
         .unwrap();
 
+        assert_eq!(
+            std_fs::read(&output).unwrap().get(..8),
+            Some(b"%PDF-1.5".as_slice())
+        );
         let merged = Document::load(&output).unwrap();
+        assert_eq!(merged.version, "1.5");
         assert_eq!(merged.get_pages().len(), 2);
         let toc = merged.get_toc().unwrap();
         assert_eq!(toc.toc.len(), 5);
