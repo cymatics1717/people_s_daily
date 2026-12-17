@@ -45,6 +45,8 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 // 国内站点直连，不使用代理。
 const DOMESTIC_SOURCES: &[&str] = &[
     "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
+    "tjrb", "jwb", "nmgrb", "harb", "hnrb", "ahrb", "gzrb", "hbrb", "jlrb", "nxrb", "qhrb", "gsrb", "sxrb", "sxrb_sn",
+    "nfrb", "hbrb_hb", "btrb", "gzdaily", "fjrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "mrdx",
 ];
 
 type Aes128CbcEnc = cbc::Encryptor<Aes128>;
@@ -511,6 +513,25 @@ impl Drop for ManagedProgressBar<'_> {
     }
 }
 
+fn short_url_hash(url: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in url.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let hex = format!("{hash:016x}");
+    hex[..8].to_owned()
+}
+
+/// 下载中的内容写到带 URL 哈希的 .part 文件，避免不同来源的同名文件互相干扰。
+fn partial_path(output_path: &Path, url: &Url) -> PathBuf {
+    let name = output_path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    output_path.with_file_name(format!("{name}.{}.part", short_url_hash(url.as_str())))
+}
+
 async fn download_pdf(
     client: Client,
     link: PdfLink,
@@ -580,19 +601,37 @@ async fn download_once(
     filename: &str,
     progress: &DownloadProgress,
 ) -> Result<()> {
+    let part_path = partial_path(output_path, url);
     let mut cookies: Option<String> = None;
     for _ in 0..3 {
+        let offset = fs::metadata(&part_path)
+            .await
+            .map(|meta| meta.len())
+            .unwrap_or(0);
         let mut request = client.get(url.clone());
         if let Some(cookies) = &cookies {
             request = request.header(reqwest::header::COOKIE, cookies);
         }
-        let mut response = request
+        if offset > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let response = request
             .send()
             .await
-            .with_context(|| format!("downloading {url}"))?
+            .with_context(|| format!("downloading {url}"))?;
+        if response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
+            fs::rename(&part_path, output_path).await?;
+            return Ok(());
+        }
+        let mut response = response
             .error_for_status()
             .with_context(|| format!("download returned an error: {url}"))?;
-        let expected = response.content_length();
+        let offset = if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+            offset
+        } else {
+            0
+        };
+        let expected = response.content_length().map(|length| length + offset);
         let Some(first) = response.chunk().await? else {
             bail!("empty response from {url}");
         };
@@ -609,18 +648,29 @@ async fn download_once(
         }
 
         let file_progress = progress.start_file(filename, expected);
-        let file = fs::File::create(output_path)
-            .await
-            .with_context(|| format!("creating {}", output_path.display()))?;
+        if offset > 0 {
+            file_progress.bar.inc(offset);
+        }
+        let file = if offset > 0 {
+            fs::OpenOptions::new()
+                .append(true)
+                .open(&part_path)
+                .await
+                .with_context(|| format!("opening {}", part_path.display()))?
+        } else {
+            fs::File::create(&part_path)
+                .await
+                .with_context(|| format!("creating {}", part_path.display()))?
+        };
         let mut writer = BufWriter::with_capacity(DOWNLOAD_WRITE_BUFFER_SIZE, file);
         writer.write_all(&first).await?;
         file_progress.bar.inc(first.len() as u64);
-        let mut written = first.len() as u64;
+        let mut written = offset + first.len() as u64;
         while let Some(chunk) = response.chunk().await? {
             writer
                 .write_all(&chunk)
                 .await
-                .with_context(|| format!("writing {}", output_path.display()))?;
+                .with_context(|| format!("writing {}", part_path.display()))?;
             written += chunk.len() as u64;
             file_progress.bar.inc(chunk.len() as u64);
         }
@@ -630,6 +680,7 @@ async fn download_once(
                 bail!("incomplete download: {written}/{expected} bytes");
             }
         }
+        fs::rename(&part_path, output_path).await?;
         return Ok(());
     }
     bail!("too many bot challenges for {url}")
@@ -990,31 +1041,68 @@ async fn download_image_inner(
         news_titles,
     } = link;
     let output_path = output_dir.join(&filename);
+    let part_path = partial_path(&output_path, &url);
+    let offset = fs::metadata(&part_path)
+        .await
+        .map(|meta| meta.len())
+        .unwrap_or(0);
     let mut request = client.get(url.clone());
     if let Some(referer) = referer {
         request = request.header(reqwest::header::REFERER, referer);
     }
+    if offset > 0 {
+        request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+    }
     let response = request
         .send()
         .await
-        .with_context(|| format!("downloading {url}"))?
+        .with_context(|| format!("downloading {url}"))?;
+    if response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
+        fs::rename(&part_path, &output_path).await?;
+        return Ok((section_title, news_titles, output_path));
+    }
+    let mut response = response
         .error_for_status()
         .with_context(|| format!("download returned an error: {url}"))?;
+    let offset = if response.status() == reqwest::StatusCode::PARTIAL_CONTENT {
+        offset
+    } else {
+        0
+    };
+    let expected = response.content_length().map(|length| length + offset);
 
-    let file_progress = progress.start_file(&filename, response.content_length());
-    let mut response = response;
-    let file = fs::File::create(&output_path)
-        .await
-        .with_context(|| format!("creating {}", output_path.display()))?;
+    let file_progress = progress.start_file(&filename, expected);
+    if offset > 0 {
+        file_progress.bar.inc(offset);
+    }
+    let file = if offset > 0 {
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&part_path)
+            .await
+            .with_context(|| format!("opening {}", part_path.display()))?
+    } else {
+        fs::File::create(&part_path)
+            .await
+            .with_context(|| format!("creating {}", part_path.display()))?
+    };
     let mut writer = BufWriter::with_capacity(DOWNLOAD_WRITE_BUFFER_SIZE, file);
+    let mut written = offset;
     while let Some(chunk) = response.chunk().await? {
         writer
             .write_all(&chunk)
             .await
-            .with_context(|| format!("writing {}", output_path.display()))?;
+            .with_context(|| format!("writing {}", part_path.display()))?;
+        written += chunk.len() as u64;
         file_progress.bar.inc(chunk.len() as u64);
     }
     writer.flush().await?;
+    if let Some(expected) = expected {
+        if written != expected {
+            bail!("incomplete download: {written}/{expected} bytes");
+        }
+    }
+    fs::rename(&part_path, &output_path).await?;
 
     Ok((section_title, news_titles, output_path))
 }
@@ -1543,6 +1631,45 @@ where
     bail!("{name}: 最近 15 天都没有版面")
 }
 
+async fn download_and_merge_pdf<F, Fut>(
+    client: &Client,
+    date: NaiveDate,
+    paper_name: &str,
+    fetch: F,
+) -> Result<()>
+where
+    F: Fn(NaiveDate) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<Vec<PdfLink>>>>,
+{
+    println!("Fetching {paper_name} pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links(paper_name, date, fetch).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    let files = download_all_files(client, links, &output_dir).await?;
+    let output_path = output_dir.join(format!("{paper_name}-{}.pdf", day.format("%Y%m%d")));
+    merge_pdfs(&files, &output_path)?;
+    println!("Merged PDF written to {}", output_path.display());
+    Ok(())
+}
+
+async fn download_and_merge_image<F, Fut>(
+    client: &Client,
+    date: NaiveDate,
+    paper_name: &str,
+    prefix: &str,
+    fetch: F,
+) -> Result<()>
+where
+    F: Fn(NaiveDate) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<Vec<PdfLink>>>>,
+{
+    println!("Fetching {paper_name} pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links(paper_name, date, fetch).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    fs::create_dir_all(&output_dir).await?;
+    let output_name = format!("{paper_name}-{}.pdf", day.format("%Y%m%d"));
+    download_and_merge_images(client, links, &output_dir, output_name, prefix, None).await
+}
+
 async fn download_and_merge_jiefang(client: &Client, date: NaiveDate) -> Result<()> {
     println!("Fetching 解放日报 pages for {}", date.format("%Y-%m-%d"));
     let (day, links) = recent_links("解放日报", date, |day| jiefang_daily_pages(client, day)).await?;
@@ -1619,18 +1746,8 @@ async fn download_and_merge_amuc(
     download_and_merge_images(client, links, &output_dir, output_name, paper_code, None).await
 }
 
-async fn download_and_merge_jingji(
-    client: &Client,
-    date: NaiveDate,
-) -> Result<()> {
-    println!("Fetching 经济日报 pages for {}", date.format("%Y-%m-%d"));
-    let (day, links) = recent_links("经济日报", date, |day| jingji_pages(client, day)).await?;
-    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
-    let files = download_all_files(client, links, &output_dir).await?;
-    let output_path = output_dir.join(format!("经济日报-{}.pdf", day.format("%Y%m%d")));
-    merge_pdfs(&files, &output_path)?;
-    println!("Merged PDF written to {}", output_path.display());
-    Ok(())
+async fn download_and_merge_jingji(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_pdf(client, date, "经济日报", |day| jingji_pages(client, day)).await
 }
 
 async fn listed_edition_pages(client: &Client, url: &str) -> Result<Option<Vec<PdfLink>>> {
@@ -1664,14 +1781,16 @@ async fn listed_edition_pages(client: &Client, url: &str) -> Result<Option<Vec<P
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        if let Some(rest) = text.strip_prefix('第') {
+        if let Some(rest) = text.strip_prefix('第').or(Some(text.as_str())) {
             if let Some((number, name)) = rest.split_once('版') {
                 if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
-                    pending_title = Some(format!(
-                        "{:02} {}",
-                        number.parse::<u32>().unwrap_or(0),
-                        name.trim_start_matches([':', '：']).trim()
-                    ));
+                    let name = name.trim_start_matches([':', '：']).trim();
+                    let number = number.parse::<u32>().unwrap_or(0);
+                    pending_title = Some(if name.is_empty() {
+                        format!("第{number:02}版")
+                    } else {
+                        format!("{number:02} {name}")
+                    });
                     continue;
                 }
             }
@@ -1701,18 +1820,773 @@ async fn download_and_merge_listed<F>(
 where
     F: Fn(NaiveDate) -> String,
 {
-    println!("Fetching {paper_name} pages for {}", date.format("%Y-%m-%d"));
-    let (day, links) = recent_links(paper_name, date, |day| {
+    download_and_merge_pdf(client, date, paper_name, |day| {
         let url = url_for_day(day);
         async move { listed_edition_pages(client, &url).await }
     })
-    .await?;
-    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
-    let files = download_all_files(client, links, &output_dir).await?;
-    let output_path = output_dir.join(format!("{paper_name}-{}.pdf", day.format("%Y%m%d")));
-    merge_pdfs(&files, &output_path)?;
-    println!("Merged PDF written to {}", output_path.display());
-    Ok(())
+    .await
+}
+
+fn expand_date_template(template: &str, day: NaiveDate) -> String {
+    template
+        .replace("{stamp}", &day.format("%Y%m/%d").to_string())
+        .replace("{ymd}", &day.format("%Y%m%d").to_string())
+        .replace("{ym}", &day.format("%Y-%m").to_string())
+        .replace("{day}", &format!("{:02}", day.day()))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EditionResource {
+    Pdf,
+    Image,
+}
+
+struct NodePaper {
+    code: &'static str,
+    name: &'static str,
+    prefix: &'static str,
+    template: &'static str,
+    resource: EditionResource,
+    marker: Option<&'static str>,
+    strip_suffixes: &'static [&'static str],
+    skip_suffixes: &'static [&'static str],
+    sort_nodes: bool,
+    single_page: bool,
+}
+
+const NODE_PAPERS: &[NodePaper] = &[
+    NodePaper {
+        code: "hbrb", name: "河北日报", prefix: "hbrb",
+        template: "https://hbrb.hebnews.cn/pc/paper/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "jlrb", name: "吉林日报", prefix: "jlrb",
+        template: "http://jlrbszb.dajilin.com/pc/paper/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "nxrb", name: "宁夏日报", prefix: "nxrb",
+        template: "https://szb.nxrb.cn/nxrb/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "qhrb", name: "青海日报", prefix: "qhrb",
+        template: "https://epaper.tibet3.com/qhrb/html/{stamp}/node_1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "gsrb", name: "甘肃日报", prefix: "gsrb",
+        template: "https://szb.gansudaily.com.cn/gsrb/pc/layout/{stamp}/col01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "sxrb", name: "山西日报", prefix: "sxrb",
+        template: "https://epaper.sxrb.com/sxrb/pc/column/{stamp}/col01.html",
+        resource: EditionResource::Image, marker: Some("/pc/pic/"),
+        strip_suffixes: &[], skip_suffixes: &["_m.jpg", "_s.jpg"], sort_nodes: true, single_page: true,
+    },
+    NodePaper {
+        code: "sxrb_sn", name: "陕西日报", prefix: "sxrb_sn",
+        template: "https://esb.sxdaily.com.cn/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Image, marker: Some("/pc/pic/"),
+        strip_suffixes: &[], skip_suffixes: &["_m.jpg", "_s.jpg"], sort_nodes: true, single_page: true,
+    },
+    NodePaper {
+        code: "nfrb", name: "南方日报", prefix: "nfrb",
+        template: "http://epaper.southcn.com/nfdaily/html/{stamp}/node_A01.html",
+        resource: EditionResource::Image, marker: Some("/res/"),
+        strip_suffixes: &[".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "hbrb_hb", name: "湖北日报", prefix: "hbrb_hb",
+        template: "https://epaper.hubeidaily.net/pc/column/{stamp}/node_01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "btrb", name: "兵团日报", prefix: "btrb",
+        template: "http://epaper.bingtuannet.com/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "gzdaily", name: "广州日报", prefix: "gzrb",
+        template: "http://gzdaily.dayoo.com/pc/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Image, marker: Some("/resfile/"),
+        strip_suffixes: &["_s"], skip_suffixes: &[], sort_nodes: false, single_page: false,
+    },
+    NodePaper {
+        code: "zglyb", name: "中国旅游报", prefix: "zglyb",
+        template: "https://www.ctnews.com.cn/paper/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "fjrb", name: "福建日报", prefix: "fjrb",
+        template: "https://fjrb.fjdaily.com/pc/col/{stamp}/node_01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+];
+
+const LISTED_PAPERS: &[(&str, &str, &str)] = &[
+    ("tjrb", "天津日报", "https://epaper.tianjinwe.com/tjrb/html/{ym}/{day}/node_1.htm"),
+    ("jwb", "今晚报", "http://jinwanbaoepaper.enorth.com.cn/jwb/html/{ym}/{day}/node_1.htm?v=1"),
+    ("nmgrb", "内蒙古日报", "http://szb.northnews.cn/nmgrb/html/{ym}/{day}/node_1.htm?v=1"),
+    ("harb", "海南日报", "https://news.hndaily.cn/html/{ym}/{day}/node_1.htm"),
+    ("hnrb", "河南日报", "https://newpaper.dahe.cn/hnrb/html/{ym}/{day}/node_1.htm?v=1"),
+    ("ahrb", "安徽日报", "https://szb.ahnews.com.cn/ahrb/layout/{stamp}/node_01.html"),
+    ("gzrb", "贵州日报", "https://szb.eyesnews.cn/pc/layout/{stamp}/node_01.html"),
+    ("lnrb", "辽宁日报", "https://epaper.lnd.com.cn/lnrbepaper/pc/layout/{stamp}/node_01.html"),
+    ("xhrb", "新华日报", "https://xh.xhby.net/pc/layout/{stamp}/node_1.html"),
+];
+
+const ISSUE_PAPERS: &[(&str, &str, &str, &str, EditionResource)] = &[
+    ("dzrb", "大众日报", "dzrb", "http://paper.dzwww.com/dzrb/content/{ymd}/IssueIndex.htm", EditionResource::Pdf),
+    ("mrdx", "新华每日电讯", "mrdx", "http://mrdx.cn/content/{ymd}/IssueIndex.htm", EditionResource::Image),
+];
+
+async fn fetch_html(client: &Client, url: &str) -> Result<Option<String>> {
+    let response = client
+        .get(url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {url}"))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let html = response
+        .error_for_status()
+        .with_context(|| format!("{url} returned an error"))?
+        .text()
+        .await?;
+    Ok(Some(html))
+}
+
+fn node_urls(base: &Url, html: &str) -> Result<Vec<Url>> {
+    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
+    let document = Html::parse_document(html);
+    let mut urls: Vec<Url> = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let path = href
+            .split(['?', '#'])
+            .next()
+            .unwrap_or(href)
+            .to_ascii_lowercase();
+        if !(path.contains("node") || path.contains("col")) {
+            continue;
+        }
+        if !(path.ends_with(".html") || path.ends_with(".htm")) {
+            continue;
+        }
+        let Ok(url) = base.join(href) else {
+            continue;
+        };
+        if url.host_str() != base.host_str() {
+            continue;
+        }
+        if !urls.contains(&url) {
+            urls.push(url);
+        }
+    }
+    Ok(urls)
+}
+
+fn node_number(url: &Url) -> u32 {
+    let file = url.path().rsplit('/').next().unwrap_or("");
+    let stem = file.split('.').next().unwrap_or(file);
+    stem.chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap_or(0)
+}
+
+fn edition_titles(html: &str) -> Vec<String> {
+    let Ok(selector) = Selector::parse("a") else {
+        return Vec::new();
+    };
+    let document = Html::parse_document(html);
+    let mut titles = Vec::new();
+    for anchor in document.select(&selector) {
+        let text = anchor
+            .text()
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let Some(rest) = text.strip_prefix('第').or(Some(text.as_str())) else {
+            continue;
+        };
+        let Some((version, tail)) = rest.split_once('版') else {
+            continue;
+        };
+        if version.is_empty()
+            || !version.chars().all(|c| c.is_ascii_alphanumeric())
+            || !version.chars().any(|c| c.is_ascii_digit())
+        {
+            continue;
+        }
+        let label = tail.trim_start_matches([':', '：']).trim();
+        if label.is_empty() {
+            continue;
+        }
+        let entry = format!("{version} {label}");
+        if !titles.contains(&entry) {
+            titles.push(entry);
+        }
+    }
+    titles
+}
+
+fn clean_title(html: &str, ordinal: usize) -> String {
+    let titles = edition_titles(html);
+    if let Some(title) = titles.get(ordinal) {
+        return title.clone();
+    }
+    if let Some(start) = html.find("<title>") {
+        let rest = &html[start + "<title>".len()..];
+        let end = rest.find("</title>").unwrap_or(rest.len());
+        let title = rest[..end].trim();
+        let label = title.split('-').next().unwrap_or(title).trim();
+        if !label.is_empty() {
+            return format!("{:02} {label}", ordinal + 1);
+        }
+    }
+    format!("第{:02}版", ordinal + 1)
+}
+
+fn content_titles(html: &str) -> Result<Vec<String>> {
+    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
+    let document = Html::parse_document(html);
+    let mut titles = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        if !(href.contains("content") || href.contains("/c/")) {
+            continue;
+        }
+        let title = anchor
+            .text()
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !title.is_empty() && !titles.contains(&title) {
+            titles.push(title);
+        }
+    }
+    Ok(titles)
+}
+
+fn page_resources(
+    html: &str,
+    kind: EditionResource,
+    marker: Option<&str>,
+    base: &Url,
+) -> Result<Vec<Url>> {
+    let attribute = match kind {
+        EditionResource::Pdf => "href",
+        EditionResource::Image => "src",
+    };
+    let needle = format!("{attribute}=\"");
+    let mut resources: Vec<Url> = Vec::new();
+    for chunk in html.split(&needle).skip(1) {
+        let Some(end) = chunk.find('"') else {
+            continue;
+        };
+        let raw = &chunk[..end];
+        if kind == EditionResource::Pdf && !raw.to_ascii_lowercase().ends_with(".pdf") {
+            continue;
+        }
+        if let Some(marker) = marker {
+            if !raw.contains(marker) {
+                continue;
+            }
+        }
+        let Ok(url) = base.join(raw) else {
+            continue;
+        };
+        if !resources.contains(&url) {
+            resources.push(url);
+        }
+    }
+    Ok(resources)
+}
+
+fn strip_resource(url: Url, suffixes: &[&str]) -> Url {
+    let mut text = url.as_str().to_owned();
+    for suffix in suffixes {
+        let with_jpg = format!("{suffix}.jpg");
+        if text.ends_with(&with_jpg) {
+            text = format!("{}.jpg", &text[..text.len() - with_jpg.len()]);
+        } else if text.ends_with(suffix) {
+            text.truncate(text.len() - suffix.len());
+        }
+    }
+    Url::parse(&text).unwrap_or(url)
+}
+
+async fn layout_node_pages(
+    client: &Client,
+    index_url: &str,
+    paper: &NodePaper,
+) -> Result<Option<Vec<PdfLink>>> {
+    let Some(html) = fetch_html(client, index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(index_url)?;
+    let mut nodes = node_urls(&base, &html)?;
+    if paper.sort_nodes {
+        nodes.sort_by_key(|url| node_number(url));
+    }
+    let mut pages = Vec::new();
+    let mut seen = HashSet::new();
+    for (ordinal, node) in nodes.iter().enumerate() {
+        let Some(node_html) = fetch_html(client, node.as_str()).await? else {
+            continue;
+        };
+        let mut resources = page_resources(&node_html, paper.resource, paper.marker, node)?;
+        resources.retain(|url| {
+            !paper
+                .skip_suffixes
+                .iter()
+                .any(|suffix| url.as_str().ends_with(suffix))
+        });
+        let mut unique: Vec<Url> = Vec::new();
+        for resource in resources {
+            let resource = strip_resource(resource, paper.strip_suffixes);
+            if !unique.contains(&resource) {
+                unique.push(resource);
+            }
+        }
+        if unique.is_empty() {
+            continue;
+        }
+        let resource = if unique.len() > 1 && ordinal < unique.len() {
+            unique[ordinal].clone()
+        } else {
+            unique[0].clone()
+        };
+        if !seen.insert(resource.to_string()) {
+            continue;
+        }
+        pages.push(PdfLink {
+            url: resource,
+            section_title: clean_title(&node_html, ordinal),
+            news_titles: content_titles(&node_html)?,
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn single_page_edition_pages(
+    client: &Client,
+    index_url: &str,
+    paper: &NodePaper,
+) -> Result<Option<Vec<PdfLink>>> {
+    let Some(html) = fetch_html(client, index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(index_url)?;
+    let mut resources = page_resources(&html, paper.resource, paper.marker, &base)?;
+    resources.retain(|url| {
+        !paper
+            .skip_suffixes
+            .iter()
+            .any(|suffix| url.as_str().ends_with(suffix))
+    });
+    let mut pages = Vec::new();
+    for (ordinal, resource) in resources.into_iter().enumerate() {
+        pages.push(PdfLink {
+            url: resource,
+            section_title: clean_title(&html, ordinal),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn download_and_merge_node(client: &Client, date: NaiveDate, paper: &NodePaper) -> Result<()> {
+    match paper.resource {
+        EditionResource::Pdf => {
+            download_and_merge_pdf(client, date, paper.name, |day| {
+                let url = expand_date_template(paper.template, day);
+                async move { layout_node_pages(client, &url, paper).await }
+            })
+            .await
+        }
+        EditionResource::Image => {
+            download_and_merge_image(client, date, paper.name, paper.prefix, |day| {
+                let url = expand_date_template(paper.template, day);
+                async move {
+                    if paper.single_page {
+                        single_page_edition_pages(client, &url, paper).await
+                    } else {
+                        layout_node_pages(client, &url, paper).await
+                    }
+                }
+            })
+            .await
+        }
+    }
+}
+
+async fn issue_index_pages(
+    client: &Client,
+    index_url: &str,
+    resource: EditionResource,
+) -> Result<Option<Vec<PdfLink>>> {
+    let Some(html) = fetch_html(client, index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(index_url)?;
+    let first = if let Some(position) = html.find("URL=") {
+        let rest = &html[position + "URL=".len()..];
+        let end = rest
+            .find(|c: char| c == '"' || c == '>' || c == '\'' || c.is_whitespace())
+            .unwrap_or(rest.len());
+        base.join(rest[..end].trim()).unwrap_or(base.clone())
+    } else {
+        base.clone()
+    };
+    let Some(first_html) = fetch_html(client, first.as_str()).await? else {
+        return Ok(None);
+    };
+    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
+    let document = Html::parse_document(&first_html);
+    let mut page_urls: Vec<Url> = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let path = href.split(['?', '#']).next().unwrap_or(href);
+        let file = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+        if file.starts_with("page") && (file.ends_with(".htm") || file.ends_with(".html")) {
+            if let Ok(url) = first.join(href) {
+                if !page_urls.contains(&url) {
+                    page_urls.push(url);
+                }
+            }
+        }
+    }
+    page_urls.sort();
+    if page_urls.is_empty() {
+        page_urls.push(first.clone());
+    }
+    let mut pages = Vec::new();
+    for url in page_urls {
+        let page_html = if url.as_str() == first.as_str() {
+            first_html.clone()
+        } else {
+            match fetch_html(client, url.as_str()).await? {
+                Some(page_html) => page_html,
+                None => continue,
+            }
+        };
+        let file = url.path().rsplit('/').next().unwrap_or("");
+        let number: u32 = file
+            .strip_prefix("Page")
+            .unwrap_or("")
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse()
+            .unwrap_or((pages.len() + 1) as u32);
+        let marker = format!("第{number}版");
+        let title = if let Some(position) = page_html.find(&marker) {
+            let rest = &page_html[position + marker.len()..];
+            let label: String = rest
+                .trim_start_matches([':', '：'])
+                .chars()
+                .take_while(|c| !matches!(c, '<' | '"' | '>'))
+                .collect();
+            let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+            if label.is_empty() {
+                format!("第{number:02}版")
+            } else {
+                format!("{number:02} {label}")
+            }
+        } else {
+            format!("第{number:02}版")
+        };
+        let page_document = Html::parse_document(&page_html);
+        let resource_url = match resource {
+            EditionResource::Pdf => {
+                let mut pdfs: Vec<Url> = Vec::new();
+                for anchor in page_document.select(&selector) {
+                    let Some(href) = anchor.value().attr("href") else {
+                        continue;
+                    };
+                    if !href.to_ascii_lowercase().ends_with(".pdf") {
+                        continue;
+                    }
+                    if let Ok(url) = url.join(href) {
+                        if !pdfs.contains(&url) {
+                            pdfs.push(url);
+                        }
+                    }
+                }
+                let target = format!("/{number}.pdf");
+                let padded = format!("/{number:02}.pdf");
+                pdfs.iter()
+                    .find(|url| url.path().ends_with(&target) || url.path().ends_with(&padded))
+                    .or_else(|| pdfs.first())
+                    .cloned()
+            }
+            EditionResource::Image => {
+                let mut images: Vec<Url> = Vec::new();
+                for img in page_document.select(
+                    &Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?,
+                ) {
+                    let Some(src) = img.value().attr("src") else {
+                        continue;
+                    };
+                    if !src.contains("/IMAGE/") {
+                        continue;
+                    }
+                    if let Ok(url) = url.join(src) {
+                        if !images.contains(&url) {
+                            images.push(url);
+                        }
+                    }
+                }
+                let index = (number as usize).saturating_sub(1);
+                images.get(index).or_else(|| images.first()).cloned()
+            }
+        };
+        if let Some(resource_url) = resource_url {
+            pages.push(PdfLink {
+                url: resource_url,
+                section_title: title,
+                news_titles: Vec::new(),
+            });
+        }
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn download_and_merge_issue(
+    client: &Client,
+    date: NaiveDate,
+    paper_name: &str,
+    prefix: &str,
+    template: &str,
+    resource: EditionResource,
+) -> Result<()> {
+    match resource {
+        EditionResource::Pdf => {
+            download_and_merge_pdf(client, date, paper_name, |day| {
+                let url = expand_date_template(template, day);
+                async move { issue_index_pages(client, &url, EditionResource::Pdf).await }
+            })
+            .await
+        }
+        EditionResource::Image => {
+            download_and_merge_image(client, date, paper_name, prefix, |day| {
+                let url = expand_date_template(template, day);
+                async move { issue_index_pages(client, &url, EditionResource::Image).await }
+            })
+            .await
+        }
+    }
+}
+
+async fn sichuan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let base = Url::parse(&format!("https://epaper.scdaily.cn/shtml/scrb/{stamp}/"))?;
+    let list_url = base.join("vlist.html")?;
+    let Some(html) = fetch_html(client, list_url.as_str()).await? else {
+        return Ok(None);
+    };
+    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let mut titles: Vec<(u32, String)> = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(rest) = href.strip_prefix('v') else {
+            continue;
+        };
+        let Some(file) = rest.strip_suffix(".html") else {
+            continue;
+        };
+        let Ok(number) = file.parse::<u32>() else {
+            continue;
+        };
+        let text = anchor
+            .text()
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let Some((page, name)) = text.split_once(' ') else {
+            continue;
+        };
+        if page.parse::<u32>() != Ok(number) {
+            continue;
+        }
+        if !titles.iter().any(|(existing, _)| *existing == number) {
+            titles.push((number, format!("{number:02} {name}")));
+        }
+    }
+    titles.sort();
+    let mut pages = Vec::new();
+    for (number, title) in titles {
+        let page_url = base.join(&format!("v{number:02}.html"))?;
+        let Some(page_html) = fetch_html(client, page_url.as_str()).await? else {
+            continue;
+        };
+        let page_document = Html::parse_document(&page_html);
+        let Ok(image) = base.join(&format!("/paperdata/scrb/{stamp}/page_{number:02}.jpg")) else {
+            continue;
+        };
+        let mut news = Vec::new();
+        for anchor in page_document.select(&selector) {
+            let Some(href) = anchor.value().attr("href") else {
+                continue;
+            };
+            if !href.trim_end_matches(".html").ends_with(|c: char| c.is_ascii_digit()) {
+                continue;
+            }
+            let text = anchor
+                .text()
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !text.is_empty() && !news.contains(&text) {
+                news.push(text);
+            }
+        }
+        pages.push(PdfLink {
+            url: image,
+            section_title: title,
+            news_titles: news,
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn download_and_merge_sichuan(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_image(client, date, "四川日报", "scrb", |day| sichuan_pages(client, day)).await
+}
+
+async fn yunnan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let base = format!("https://yndaily.yunnan.cn/html/{}/{stamp}/", date.format("%Y"));
+    let first = format!("{base}{stamp}_001/{stamp}_001.html");
+    let Some(html) = fetch_html(client, &first).await? else {
+        return Ok(None);
+    };
+    let base_url = Url::parse(&base)?;
+    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let mut editions: Vec<String> = Vec::new();
+    for anchor in document.select(&selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(file) = href.rsplit('/').next() else {
+            continue;
+        };
+        let Some(edition) = file.strip_suffix(".html") else {
+            continue;
+        };
+        if edition.starts_with(&format!("{stamp}_")) && !editions.contains(&edition.to_owned()) {
+            editions.push(edition.to_owned());
+        }
+    }
+    editions.sort();
+    if editions.is_empty() {
+        editions.push(format!("{stamp}_001"));
+    }
+    let mut pages = Vec::new();
+    for edition in editions {
+        let url = base_url.join(&format!("{edition}/{edition}.html"))?;
+        let Some(page_html) = fetch_html(client, url.as_str()).await? else {
+            continue;
+        };
+        let page_document = Html::parse_document(&page_html);
+        let image_selector = Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+        let image = page_document
+            .select(&image_selector)
+            .find(|img| img.value().attr("id") == Some("pageImg"))
+            .and_then(|img| img.value().attr("src"))
+            .and_then(|src| url.join(src).ok());
+        let Some(image) = image else {
+            continue;
+        };
+        let number: u32 = edition
+            .rsplit('_')
+            .next()
+            .and_then(|part| part.parse().ok())
+            .unwrap_or((pages.len() + 1) as u32);
+        pages.push(PdfLink {
+            url: image,
+            section_title: clean_title(&page_html, (number - 1) as usize),
+            news_titles: content_titles(&page_html)?,
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn download_and_merge_yunnan(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_image(client, date, "云南日报", "ynrb", |day| yunnan_pages(client, day)).await
+}
+
+async fn ccmedaily_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%y%m%d").to_string();
+    let Some(html) = fetch_html(client, "http://epaper.ccdy.cn/").await? else {
+        return Ok(None);
+    };
+    let selector = Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let mut pages = Vec::new();
+    for img in document.select(&selector) {
+        let Some(src) = img.value().attr("src") else {
+            continue;
+        };
+        if !src.starts_with("https://zyk.ccmapp.cn/apis/file/download/") {
+            continue;
+        }
+        let src = src.replace("&amp;", "&");
+        let Some(position) = src.find(&stamp) else {
+            continue;
+        };
+        let rest = &src[position + stamp.len()..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        let Ok(number) = digits.parse::<u32>() else {
+            continue;
+        };
+        let full = src.replace("&size=mobile", "");
+        let Ok(url) = Url::parse(&full) else {
+            continue;
+        };
+        pages.push(PdfLink {
+            url,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn download_and_merge_ccmedaily(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_image(client, date, "中国文化报", "zgwhb", |day| ccmedaily_pages(client, day))
+        .await
 }
 
 async fn jfjb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
@@ -1771,14 +2645,7 @@ async fn jfjb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
 }
 
 async fn download_and_merge_jfjb(client: &Client, date: NaiveDate) -> Result<()> {
-    println!("Fetching 解放军报 pages for {}", date.format("%Y-%m-%d"));
-    let (day, links) = recent_links("解放军报", date, |day| jfjb_pages(client, day)).await?;
-    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
-    let files = download_all_files(client, links, &output_dir).await?;
-    let output_path = output_dir.join(format!("解放军报-{}.pdf", day.format("%Y%m%d")));
-    merge_pdfs(&files, &output_path)?;
-    println!("Merged PDF written to {}", output_path.display());
-    Ok(())
+    download_and_merge_pdf(client, date, "解放军报", |day| jfjb_pages(client, day)).await
 }
 
 async fn bjnews_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
@@ -2097,7 +2964,7 @@ async fn main() {
 }
 
 const USAGE: &str =
-    "Usage: people-pdf-downloader [--proxy URL] [--source NAME[,NAME...]] [YYYYMMDD|YYYY-MM-DD]";
+    "Usage: nestpaper [--proxy URL] [--source NAME[,NAME...]] [YYYYMMDD|YYYY-MM-DD]";
 
 #[derive(Debug, PartialEq, Eq)]
 enum CliAction {
@@ -2182,6 +3049,18 @@ fn source_menu() -> Vec<(String, String)> {
             format!("wj-{}", code.to_ascii_lowercase()),
             format!("世界周刊（{name}）"),
         ));
+    }
+    for (code, name, _) in LISTED_PAPERS {
+        sources.push(((*code).to_owned(), (*name).to_owned()));
+    }
+    for paper in NODE_PAPERS {
+        sources.push((paper.code.to_owned(), paper.name.to_owned()));
+    }
+    for (code, name, _, _, _) in ISSUE_PAPERS {
+        sources.push(((*code).to_owned(), (*name).to_owned()));
+    }
+    for (code, name) in [("scrb", "四川日报"), ("ynrb", "云南日报"), ("zgwhb", "中国文化报")] {
+        sources.push((code.to_owned(), name.to_owned()));
     }
     sources
 }
@@ -2301,15 +3180,17 @@ async fn run() -> Result<()> {
         return Ok(());
     };
 
-    let mut client_builder = Client::builder().user_agent("PeoplePDFDownloader/1.0");
+    let mut client_builder = Client::builder().user_agent("NestPaper/1.0");
     if let Some(proxy) = &proxy {
         client_builder = client_builder.proxy(reqwest::Proxy::all(proxy)?);
+    } else {
+        // 未指定 --proxy 时忽略环境变量中的代理。
+        client_builder = client_builder.no_proxy();
     }
-    // 未指定 --proxy 时，reqwest 默认读取 HTTP_PROXY/HTTPS_PROXY 等环境变量。
     let proxied_client = client_builder.build()?;
     // 国内站点直连，不使用代理。
     let direct_client = Client::builder()
-        .user_agent("PeoplePDFDownloader/1.0")
+        .user_agent("NestPaper/1.0")
         .no_proxy()
         .build()?;
 
@@ -2380,8 +3261,25 @@ async fn run() -> Result<()> {
                 })
                 .await
             }
+            "scrb" => download_and_merge_sichuan(&client, date).await,
+            "ynrb" => download_and_merge_yunnan(&client, date).await,
+            "zgwhb" => download_and_merge_ccmedaily(&client, date).await,
             other => {
-                if let Some((paper_code, paper_name, host)) =
+                if let Some((_, paper_name, template)) =
+                    LISTED_PAPERS.iter().find(|(code, _, _)| *code == other)
+                {
+                    download_and_merge_listed(&client, date, paper_name, |day| {
+                        expand_date_template(template, day)
+                    })
+                    .await
+                } else if let Some(paper) = NODE_PAPERS.iter().find(|paper| paper.code == other) {
+                    download_and_merge_node(&client, date, paper).await
+                } else if let Some((_, paper_name, prefix, template, resource)) =
+                    ISSUE_PAPERS.iter().find(|(code, _, _, _, _)| *code == other)
+                {
+                    download_and_merge_issue(&client, date, paper_name, prefix, template, *resource)
+                        .await
+                } else if let Some((paper_code, paper_name, host)) =
                     BJD_PAPERS.iter().find(|(code, _, _)| *code == other)
                 {
                     download_and_merge_bjd(&client, date, paper_code, paper_name, host).await
@@ -2474,6 +3372,16 @@ fn parse_date(value: &str) -> Result<NaiveDate> {
 mod tests {
     use super::*;
     use std::{fs as std_fs, time::SystemTime};
+
+    #[test]
+    fn derives_stable_partial_paths_per_url() {
+        let url = Url::parse("http://example.com/a/01.pdf").unwrap();
+        let other = Url::parse("http://example.com/b/01.pdf").unwrap();
+        let output = Path::new("downloads/01.pdf");
+        assert_eq!(partial_path(output, &url), partial_path(output, &url));
+        assert_ne!(partial_path(output, &url), partial_path(output, &other));
+        assert!(partial_path(output, &url).to_string_lossy().ends_with(".part"));
+    }
 
     #[test]
     fn parses_cli_flags_and_optional_date() {

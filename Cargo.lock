@@ -1070,6 +1070,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "nestpaper"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "base64 0.22.1",
+ "cbc",
+ "chrono",
+ "flate2",
+ "futures-util",
+ "image",
+ "indicatif",
+ "lopdf",
+ "reqwest",
+ "scraper",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1143,27 +1164,6 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link",
-]
-
-[[package]]
-name = "people-pdf-downloader"
-version = "0.1.0"
-dependencies = [
- "aes",
- "anyhow",
- "base64 0.22.1",
- "cbc",
- "chrono",
- "flate2",
- "futures-util",
- "image",
- "indicatif",
- "lopdf",
- "reqwest",
- "scraper",
- "serde_json",
- "tokio",
- "url",
 ]
 
 [[package]]

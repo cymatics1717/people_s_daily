@@ -1,10 +1,10 @@
 [package]
-name = "people-pdf-downloader"
+name = "nestpaper"
 version = "0.1.0"
 edition = "2024"
 
 [[bin]]
-name = "people-pdf-downloader"
+name = "nestpaper"
 path = "get.rs"
 
 [dependencies]
