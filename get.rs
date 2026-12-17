@@ -46,7 +46,7 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 const DOMESTIC_SOURCES: &[&str] = &[
     "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
     "tjrb", "jwb", "nmgrb", "harb", "hnrb", "ahrb", "gzrb", "hbrb", "jlrb", "nxrb", "qhrb", "gsrb", "sxrb", "sxrb_sn",
-    "nfrb", "hbrb_hb", "btrb", "gzdaily", "fjrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "mrdx",
+    "nfrb", "hbrb_hb", "btrb", "gzdaily", "fjrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb",
 ];
 
 type Aes128CbcEnc = cbc::Encryptor<Aes128>;
@@ -1792,29 +1792,37 @@ async fn listed_edition_pages(client: &Client, url: &str) -> Result<Option<Vec<P
             .collect::<Vec<_>>()
             .join(" ");
         if let Some(rest) = text.strip_prefix('第').or(Some(text.as_str())) {
-            if let Some((number, name)) = rest.split_once('版') {
-                if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
+            if let Some((version, name)) = rest.split_once('版') {
+                let is_version = !version.is_empty()
+                    && version.chars().all(|c| c.is_ascii_alphanumeric())
+                    && version.chars().any(|c| c.is_ascii_digit());
+                if is_version {
                     let name = name.trim_start_matches([':', '：']).trim();
-                    let number = number.parse::<u32>().unwrap_or(0);
-                    pending_title = Some(if name.is_empty() {
-                        format!("第{number:02}版")
+                    let version = if version.chars().all(|c| c.is_ascii_digit()) {
+                        format!("{:02}", version.parse::<u32>().unwrap_or(0))
                     } else {
-                        format!("{number:02} {name}")
+                        version.to_owned()
+                    };
+                    pending_title = Some(if name.is_empty() {
+                        format!("第{version}版")
+                    } else {
+                        format!("{version} {name}")
                     });
                     continue;
                 }
             }
         }
-        if href.to_ascii_lowercase().ends_with(".pdf") {
-            if let Some(title) = pending_title.take() {
-                let absolute = base.join(href)?;
-                if seen.insert(absolute.to_string()) {
-                    links.push(PdfLink {
-                        url: absolute,
-                        section_title: title,
-                        news_titles: Vec::new(),
-                    });
-                }
+        if href.split('?').next().unwrap_or(href).to_ascii_lowercase().ends_with(".pdf") {
+            let title = pending_title
+                .take()
+                .unwrap_or_else(|| format!("第{:02}版", links.len() + 1));
+            let absolute = base.join(href)?;
+            if seen.insert(absolute.to_string()) {
+                links.push(PdfLink {
+                    url: absolute,
+                    section_title: title,
+                    news_titles: Vec::new(),
+                });
             }
         }
     }
@@ -1932,6 +1940,12 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &["_s"], skip_suffixes: &[], sort_nodes: false, single_page: false,
     },
     NodePaper {
+        code: "ycwb", name: "羊城晚报", prefix: "ycwb",
+        template: "https://ep.ycwb.com/epaper/ycwb/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Pdf, marker: Some("/resfile/"),
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
         code: "zglyb", name: "中国旅游报", prefix: "zglyb",
         template: "https://www.ctnews.com.cn/paper/{stamp}/node_01.html",
         resource: EditionResource::Pdf, marker: None,
@@ -1955,6 +1969,8 @@ const LISTED_PAPERS: &[(&str, &str, &str)] = &[
     ("gzrb", "贵州日报", "https://szb.eyesnews.cn/pc/layout/{stamp}/node_01.html"),
     ("lnrb", "辽宁日报", "https://epaper.lnd.com.cn/lnrbepaper/pc/layout/{stamp}/node_01.html"),
     ("xhrb", "新华日报", "https://xh.xhby.net/pc/layout/{stamp}/node_1.html"),
+    ("jcrb", "检察日报", "https://newspaper.jcrb.com/html/{ym}/{day}/node_1.htm?v=1"),
+    ("yzwb", "扬子晚报", "https://epaper.yzwb.net/pc/layout/{stamp}/node_A01.html"),
 ];
 
 const ISSUE_PAPERS: &[(&str, &str, &str, &str, EditionResource)] = &[
@@ -2599,6 +2615,167 @@ async fn download_and_merge_ccmedaily(client: &Client, date: NaiveDate) -> Resul
         .await
 }
 
+async fn hxdsb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let url = format!("https://e.thecover.cn/shtml/hxdsb/{stamp}/index.shtml");
+    let Some(html) = fetch_html(client, &url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(&url)?;
+    let mut entries: Vec<(String, Url)> = Vec::new();
+    for chunk in html.split("href=\"").skip(1) {
+        let Some(end) = chunk.find('"') else {
+            continue;
+        };
+        let raw = &chunk[..end];
+        if !raw.split('?').next().unwrap_or(raw).to_ascii_lowercase().ends_with(".pdf") {
+            continue;
+        }
+        let Ok(pdf) = base.join(raw) else {
+            continue;
+        };
+        let label = pdf
+            .path()
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches(".pdf")
+            .to_owned();
+        if !entries.iter().any(|(existing, _)| *existing == label) {
+            entries.push((label, pdf));
+        }
+    }
+    entries.sort_by_key(|(label, _)| {
+        (
+            label.chars().next().unwrap_or('A'),
+            label
+                .chars()
+                .filter(|c| c.is_ascii_digit())
+                .collect::<String>()
+                .parse::<u32>()
+                .unwrap_or(0),
+        )
+    });
+    let pages: Vec<PdfLink> = entries
+        .into_iter()
+        .map(|(label, url)| PdfLink {
+            url,
+            section_title: format!("{label}版"),
+            news_titles: Vec::new(),
+        })
+        .collect();
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn worker_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let base = format!("https://www.workercn.cn/papers/grrb/{}/{}/{}", date.format("%Y"), date.format("%m"), date.format("%d"));
+    let mut pages = Vec::new();
+    let mut misses = 0;
+    for number in 1..=100u32 {
+        let url = format!("{base}/{number}/grrb{stamp}{number}.pdf");
+        let response = client
+            .head(&url)
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .send()
+            .await
+            .with_context(|| format!("requesting {url}"))?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            misses += 1;
+            if misses >= 2 || number == 1 {
+                break;
+            }
+            continue;
+        }
+        if !response.status().is_success() {
+            return Ok(None);
+        }
+        misses = 0;
+        pages.push(PdfLink {
+            url: Url::parse(&url)?,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn xinmin_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let ymd = date.format("%Y-%m-%d").to_string();
+    let mmdd = date.format("%m%d").to_string();
+    let mut pages = Vec::new();
+    for number in 1..=100u32 {
+        let url = format!("https://paper.xinmin.cn/html/xmwb/{ymd}/{number}/");
+        let Some(html) = fetch_html(client, &url).await? else {
+            break;
+        };
+        let needle = format!("//img1.xinmin.cn/xmwb/{ymd}/{number}{mmdd}.pdf");
+        if !html.contains(&needle) {
+            break;
+        }
+        let marker = format!("第{number}版");
+        let section_title = match html.find(&marker) {
+            Some(position) => {
+                let rest = &html[position + marker.len()..];
+                let label: String = rest
+                    .trim_start_matches([':', '：'])
+                    .chars()
+                    .take_while(|c| !matches!(c, '<' | '"' | '>'))
+                    .collect();
+                let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+                if label.is_empty() {
+                    format!("第{number:02}版")
+                } else {
+                    format!("{number:02} {label}")
+                }
+            }
+            None => format!("第{number:02}版"),
+        };
+        pages.push(PdfLink {
+            url: Url::parse(&format!("https:{needle}"))?,
+            section_title,
+            news_titles: content_titles(&html)?,
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+async fn cnstock_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let ym = date.format("%Y-%m").to_string();
+    let ymd = date.format("%Y%m%d").to_string();
+    let mut pages = Vec::new();
+    let mut misses = 0;
+    for number in 1..=100u32 {
+        let url = format!(
+            "https://paper.cnstock.com/images_new/3/{ym}/{:02}/{number}/{ymd}{number}_pdf.pdf",
+            date.day()
+        );
+        let response = client
+            .head(&url)
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .send()
+            .await
+            .with_context(|| format!("requesting {url}"))?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            misses += 1;
+            if misses >= 3 || number == 1 {
+                break;
+            }
+            continue;
+        }
+        if !response.status().is_success() {
+            return Ok(None);
+        }
+        misses = 0;
+        pages.push(PdfLink {
+            url: Url::parse(&url)?,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
 async fn jfjb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
     let url = format!(
         "http://www.81.cn/_szb/jfjb/{}/{}/{:02}/index.json",
@@ -3069,7 +3246,15 @@ fn source_menu() -> Vec<(String, String)> {
     for (code, name, _, _, _) in ISSUE_PAPERS {
         sources.push(((*code).to_owned(), (*name).to_owned()));
     }
-    for (code, name) in [("scrb", "四川日报"), ("ynrb", "云南日报"), ("zgwhb", "中国文化报")] {
+    for (code, name) in [
+        ("scrb", "四川日报"),
+        ("ynrb", "云南日报"),
+        ("zgwhb", "中国文化报"),
+        ("hxdsb", "华西都市报"),
+        ("cnstock", "上海证券报"),
+        ("xmwb", "新民晚报"),
+        ("grrb", "工人日报"),
+    ] {
         sources.push((code.to_owned(), name.to_owned()));
     }
     sources
@@ -3327,6 +3512,20 @@ async fn run() -> Result<()> {
             "scrb" => download_and_merge_sichuan(&client, date).await,
             "ynrb" => download_and_merge_yunnan(&client, date).await,
             "zgwhb" => download_and_merge_ccmedaily(&client, date).await,
+            "hxdsb" => {
+                download_and_merge_pdf(&client, date, "华西都市报", |day| hxdsb_pages(&client, day))
+                    .await
+            }
+            "cnstock" => {
+                download_and_merge_pdf(&client, date, "上海证券报", |day| cnstock_pages(&client, day))
+                    .await
+            }
+            "xmwb" => {
+                download_and_merge_pdf(&client, date, "新民晚报", |day| xinmin_pages(&client, day)).await
+            }
+            "grrb" => {
+                download_and_merge_pdf(&client, date, "工人日报", |day| worker_pages(&client, day)).await
+            }
             other => {
                 if let Some((_, paper_name, template)) =
                     LISTED_PAPERS.iter().find(|(code, _, _)| *code == other)

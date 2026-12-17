@@ -8,7 +8,7 @@
 
 网络策略：默认不使用代理（忽略 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）；需要代理时显式传 `--proxy`（本机测试用 `http://127.0.0.1:13080`）。国内站点始终直连。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`。
 
-## 已支持（63 个来源）
+## 已支持（70 个来源）
 
 | 报刊 | 来源平台 | 获取方式 | 输出 |
 | --- | --- | --- | --- |
@@ -52,6 +52,13 @@
 | 云南日报 | yndaily.yunnan.cn | 整版图片（1200×1654） | 合并加书签 |
 | 中国文化报 | epaper.ccdy.cn | 整版图片（2131×3118） | 合并加书签 |
 | 福建日报 | fjrb.fjdaily.com | 整版图片 | 合并加书签 |
+| 检察日报 | newspaper.jcrb.com | 每版一个 PDF | 直接合并 |
+| 羊城晚报 | ep.ycwb.com | 每版一个 PDF | 直接合并 |
+| 扬子晚报 | epaper.yzwb.net | 每版一个 PDF | 直接合并 |
+| 华西都市报 | e.thecover.cn（PDF 托管于 wmgimg.thecover.cn） | 每版一个 PDF | 直接合并 |
+| 上海证券报 | paper.cnstock.com | 每版一个 PDF | 直接合并 |
+| 新民晚报 | paper.xinmin.cn | 每版一个 PDF | 直接合并 |
+| 工人日报 | www.workercn.cn/papers/grrb | 每版一个 PDF | 直接合并 |
 
 图片版均为原图无损嵌入（JPEG `DCTDecode`；PNG `FlateDecode` + PNG predictor；WebP 解码后 `FlateDecode`），不重新编码。
 
@@ -75,15 +82,10 @@
 | 财新周刊 / 财新网 | weekly.caixin.com / caixin.com | ❌ | 订阅制（财新通）；`epaper.caixin.com` 无法访问 |
 | 环球时报 | paper.huanqiu.com / epaper.globaltimes.cn | ❌ | 数字报已改订阅付费；旧免费版面 404 |
 | 中国教育报 | paper.jyb.cn | ❌ | 登录守卫页，2026-01-11 起仅前四版免费 |
-| 工人日报 | paper.workercn.cn | ❌ | 连接失败（502 / TLS 错误） |
 | 钱江晚报 | qjwb.tidenews.com.cn | ❌ | 腾讯 EdgeOne WAF 返回 567，无头 Chrome 也被拦截 |
-| 羊城晚报 | ep.ycwb.com | ❌ | 连接失败 |
-| 新民晚报 | xmwb.xinmin.cn | ❌ | 502 |
-| 扬子晚报 | epaper.yzwb.net | ❌ | 首页 200，版面页 500 |
 | 证券时报 | epaper.stcn.com | ❌ | 405 |
-| 华西都市报 | e.thecover.cn | ❌ | 405 |
 | 国际金融报 | paper.people.com.cn/gjjrb | ❌ | 403 |
-| 潇湘晨报、成都商报、济南时报、上海证券报、中国证券报、检察日报、农民日报、健康报、中国科学报 | 各电子报地址 | ❌ | 连接失败（502） |
+| 潇湘晨报、成都商报、济南时报、中国证券报、农民日报、健康报、中国科学报 | 各电子报地址 | ❌ | 连接失败（502） |
 | 冬奥会会刊、冬残奥会会刊 | 北京日报网电子报目录 | ❌ | 索引未列出，未找到可下载地址（2022 年出版物） |
 
 ### 国外报刊
