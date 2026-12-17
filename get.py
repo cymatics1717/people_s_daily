@@ -1,6 +1,7 @@
 import argparse
 import base64
-import hashlib
+import shutil
+import unicodedata
 import io
 import json
 import re
@@ -174,6 +175,15 @@ class AES128CBC:
             out += bytes(a ^ b for a, b in zip(plain, previous))
             previous = block
         return bytes(out).rstrip(b"\0")
+
+
+def _url_hash(url):
+    """URL 的短哈希（FNV-1a），与 Rust 实现一致，便于共用 .part 与版面缓存。"""
+    value = 0xCBF29CE484222325
+    for byte in url.encode():
+        value ^= byte
+        value = (value * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{value:016x}"[:8]
 
 
 def jpeg_info(data):
@@ -433,7 +443,7 @@ class AsyncPDFDownloader:
     ) -> Optional[str]:
         # 断点续传：下载中的内容先写到 .part 文件（名字带 URL 哈希，避免不同来源同名冲突），
         # 成功后改名为正式文件；重试或重跑时用 Range 从已有字节之后继续。
-        part_path = f"{filepath}.{hashlib.sha1(url.encode()).hexdigest()[:8]}.part"
+        part_path = f"{filepath}.{_url_hash(url)}.part"
         async with self.semaphore:
             attempts = 3
             cookies = None
@@ -700,27 +710,26 @@ BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML,
 
 
 async def downloadImagePages(pages, output_dir, prefix, headers=None):
-    """pages: [(一级书签, 二级书签列表, 整版图片 URL)]，下载整版图片并转换为单页 PDF。"""
+    """pages: [(一级书签, 二级书签列表, 整版图片 URL)]，下载整版图片并转换为单页 PDF。
+
+    已转换的版面按 URL 哈希命名并复用，中断后重跑只下载缺失版面。
+    """
     downloader = AsyncPDFDownloader(max_concurrent_downloads=MAX_CONCURRENT_DOWNLOADS)
     downloads_dir = os.path.join(output_dir, "downloads")
+    os.makedirs(downloads_dir, exist_ok=True)
     session_headers = {"User-Agent": BROWSER_USER_AGENT}
     session_headers.update(headers or {})
-    async with aiohttp.ClientSession(headers=session_headers, trust_env=True) as session:
-        image_paths = await asyncio.gather(*(
-            downloader.download_pdf(
-                image_url,
-                downloads_dir,
-                filename=f"{prefix}_{index:02d}.img",
-                session=session,
-            )
-            for index, (_, _, image_url) in enumerate(pages, 1)
-        ))
 
-    files = []
-    for (section_title, news_titles, _), image_path in zip(pages, image_paths):
+    async def fetch_page(section_title, index, image_url, session):
+        # 续传文件按版序号命名（.part 内含 URL 哈希），转换结果按 URL 哈希缓存复用。
+        pdf_path = os.path.join(downloads_dir, f"{prefix}_{_url_hash(image_url)}.pdf")
+        if os.path.exists(pdf_path):
+            return pdf_path
+        image_path = await downloader.download_pdf(
+            image_url, downloads_dir, filename=f"{prefix}_{index:02d}.img", session=session
+        )
         if not image_path:
-            print(f"Failed to download {section_title}")
-            continue
+            return None
         with open(image_path, "rb") as image_file:
             image = image_file.read()
         try:
@@ -728,11 +737,23 @@ async def downloadImagePages(pages, output_dir, prefix, headers=None):
         except ValueError as error:
             print(f"Failed to convert {section_title}: {error}")
             os.remove(image_path)
-            continue
-        pdf_path = os.path.splitext(image_path)[0] + ".pdf"
+            return None
         with open(pdf_path, "wb") as pdf_file:
             pdf_file.write(pdf)
         os.remove(image_path)
+        return pdf_path
+
+    async with aiohttp.ClientSession(headers=session_headers, trust_env=True) as session:
+        pdf_paths = await asyncio.gather(*(
+            fetch_page(section_title, index, image_url, session)
+            for index, (section_title, _, image_url) in enumerate(pages, 1)
+        ))
+
+    files = []
+    for (section_title, news_titles, _), pdf_path in zip(pages, pdf_paths):
+        if pdf_path is None:
+            print(f"Failed to download {section_title}")
+            continue
         files.append((section_title, news_titles, pdf_path))
     if len(files) < len(pages):
         print(f"警告: {prefix}: 仅成功下载 {len(files)}/{len(pages)} 版")
@@ -1734,6 +1755,41 @@ def parseSourceList(value):
     return result
 
 
+def _display_width(text):
+    return sum(2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in text)
+
+
+def menuLines(entries, terminal_width=80):
+    """把菜单条目按列优先排成多列（每列宽度独立），返回每一行的文本。"""
+    for columns in range(min(4, len(entries)), 0, -1):
+        rows = -(-len(entries) // columns)
+        widths = [
+            max((_display_width(entry) for entry in entries[column * rows:(column + 1) * rows]), default=0) + 2
+            for column in range(columns)
+        ]
+        if columns > 1 and sum(widths) > terminal_width:
+            continue
+        lines = []
+        for row in range(rows):
+            line = ""
+            for column in range(columns):
+                index = column * rows + row
+                if index >= len(entries):
+                    continue
+                entry = entries[index]
+                line += entry + " " * (widths[column] - _display_width(entry))
+            lines.append(line.rstrip())
+        return lines
+    return []
+
+
+def printSourceMenu():
+    entries = [f"{index}) {label}" for index, (_, label, _) in enumerate(SOURCES, 1)]
+    entries.append("0) 全部")
+    for line in menuLines(entries, shutil.get_terminal_size().columns):
+        print("  " + line)
+
+
 def selectSources(requested):
     """requested: --source 解析出的列表；为空时在终端打印菜单。"""
     all_codes = [code for code, _, _ in SOURCES]
@@ -1741,9 +1797,7 @@ def selectSources(requested):
         selected = {code for group in requested for code in group}
     elif sys.stdin.isatty():
         print("请选择要下载的报纸：")
-        for index, (_, label, _) in enumerate(SOURCES, 1):
-            print(f"  {index}) {label}")
-        print("  0) 全部")
+        printSourceMenu()
         raw = input("输入编号（逗号分隔可多选，支持 n-m 区间，直接回车或 0 表示全部）：").strip()
         if not raw or raw == "0":
             selected = set(all_codes)

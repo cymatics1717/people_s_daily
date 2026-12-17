@@ -9,7 +9,7 @@
 1. 根据日期构造版面导航页地址，例如 `rmrb/pc/layout/YYYYMM/DD/node_01.html`。
 2. 从导航页读取版面链接，并发访问版面页面。
 3. 在版面页面中读取整版 PDF 或整版图片地址，以及 `.news .news-list` 内的新闻标题。
-4. 复用 HTTP 客户端并发下载，保存到 `YYYYMMDD/downloads/`；失败的下载会重试，并校验 `Content-Length`。并发数等于处理器个数。下载中的内容写入带 URL 哈希的 `.part` 文件，中断后重试或下次运行会用 HTTP Range 断点续传，完成后才改名为正式文件。
+4. 复用 HTTP 客户端并发下载，保存到 `YYYYMMDD/downloads/`；失败的下载会重试，并校验 `Content-Length`。并发数等于处理器个数。下载中的内容写入带 URL 哈希的 `.part` 文件，中断后重试或下次运行会用 HTTP Range 断点续传，完成后才改名为正式文件；图片版已转换的版面按 URL 哈希缓存，重跑时只下载缺失版面，Python 与 Rust 共用同一缓存。
 5. 按版面顺序合并 PDF：每个版面建立一级书签，版面中的每条新闻作为二级书签。
 
 ### 版面解析方式

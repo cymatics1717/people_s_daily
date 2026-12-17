@@ -620,7 +620,9 @@ async fn download_once(
             .await
             .with_context(|| format!("downloading {url}"))?;
         if response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
-            fs::rename(&part_path, output_path).await?;
+            fs::rename(&part_path, output_path)
+                .await
+                .with_context(|| format!("finishing {}", output_path.display()))?;
             return Ok(());
         }
         let mut response = response
@@ -680,7 +682,9 @@ async fn download_once(
                 bail!("incomplete download: {written}/{expected} bytes");
             }
         }
-        fs::rename(&part_path, output_path).await?;
+        fs::rename(&part_path, output_path)
+            .await
+            .with_context(|| format!("finishing {}", output_path.display()))?;
         return Ok(());
     }
     bail!("too many bot challenges for {url}")
@@ -1126,11 +1130,17 @@ async fn download_image_pages(
         let output_dir = downloads_dir.clone();
         let semaphore = semaphore.clone();
         let progress = progress.clone();
-        let filename = format!("{prefix}_{:02}.img", index + 1);
         let referer = referer.map(str::to_owned);
+        // 续传文件按版序号命名（.part 内含 URL 哈希），转换结果按 URL 哈希缓存复用。
+        let filename = format!("{prefix}_{:02}.img", index + 1);
+        let cached_pdf = downloads_dir.join(format!("{prefix}_{}.pdf", short_url_hash(link.url.as_str())));
         async move {
+            if fs::metadata(&cached_pdf).await.is_ok() {
+                progress.overall.inc(1);
+                return Ok((link.section_title, link.news_titles, cached_pdf));
+            }
             let _permit = semaphore.acquire_owned().await?;
-            let result = download_image_inner(
+            let (section_title, news_titles, jpg_path) = download_image_inner(
                 client,
                 link,
                 output_dir,
@@ -1138,9 +1148,25 @@ async fn download_image_pages(
                 referer,
                 &progress,
             )
-            .await;
+            .await?;
             progress.overall.inc(1);
-            result
+            let jpeg = fs::read(&jpg_path)
+                .await
+                .with_context(|| format!("reading {}", jpg_path.display()))?;
+            match image_to_pdf(&jpeg) {
+                Ok(pdf) => {
+                    fs::write(&cached_pdf, pdf)
+                        .await
+                        .with_context(|| format!("writing {}", cached_pdf.display()))?;
+                    let _ = fs::remove_file(&jpg_path).await;
+                    Ok((section_title, news_titles, cached_pdf))
+                }
+                Err(error) => {
+                    eprintln!("Failed to convert {}: {error:#}", jpg_path.display());
+                    let _ = fs::remove_file(&jpg_path).await;
+                    Err(error)
+                }
+            }
         }
     });
 
@@ -1151,23 +1177,7 @@ async fn download_image_pages(
     let mut files = Vec::new();
     for result in results {
         match result {
-            Ok((section_title, news_titles, jpg_path)) => {
-                let jpeg = fs::read(&jpg_path)
-                    .await
-                    .with_context(|| format!("reading {}", jpg_path.display()))?;
-                match image_to_pdf(&jpeg) {
-                    Ok(pdf) => {
-                        let pdf_path = jpg_path.with_extension("pdf");
-                        fs::write(&pdf_path, pdf).await?;
-                        let _ = fs::remove_file(&jpg_path).await;
-                        files.push((section_title, news_titles, pdf_path));
-                    }
-                    Err(error) => {
-                        eprintln!("Failed to convert {}: {error:#}", jpg_path.display());
-                        let _ = fs::remove_file(&jpg_path).await;
-                    }
-                }
-            }
+            Ok(entry) => files.push(entry),
             Err(error) => eprintln!("Download failed: {error:#}"),
         }
     }
@@ -3150,6 +3160,62 @@ fn parse_source_selection(input: &str) -> Result<Vec<String>> {
     Ok(selected)
 }
 
+fn display_width(text: &str) -> usize {
+    text.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum()
+}
+
+fn menu_lines(entries: &[String], terminal_width: usize) -> Vec<String> {
+    let max_columns = 4.min(entries.len().max(1));
+    for columns in (1..=max_columns).rev() {
+        let rows = entries.len().div_ceil(columns);
+        let widths: Vec<usize> = (0..columns)
+            .map(|column| {
+                entries[column * rows..((column + 1) * rows).min(entries.len())]
+                    .iter()
+                    .map(|entry| display_width(entry))
+                    .max()
+                    .unwrap_or(0)
+                    + 2
+            })
+            .collect();
+        if columns > 1 && widths.iter().sum::<usize>() > terminal_width {
+            continue;
+        }
+        return (0..rows)
+            .map(|row| {
+                let mut line = String::new();
+                for column in 0..columns {
+                    let index = column * rows + row;
+                    if index >= entries.len() {
+                        continue;
+                    }
+                    let entry = &entries[index];
+                    line.push_str(entry);
+                    line.push_str(&" ".repeat(widths[column] - display_width(entry)));
+                }
+                line.trim_end().to_owned()
+            })
+            .collect();
+    }
+    Vec::new()
+}
+
+fn print_source_menu(menu: &[(String, String)]) {
+    let mut entries: Vec<String> = menu
+        .iter()
+        .enumerate()
+        .map(|(index, (_, label))| format!("{}) {label}", index + 1))
+        .collect();
+    entries.push("0) 全部".to_owned());
+    let terminal_width = std::env::var("COLUMNS")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(80);
+    for line in menu_lines(&entries, terminal_width) {
+        println!("  {line}");
+    }
+}
+
 fn choose_sources() -> Result<Vec<String>> {
     use std::io::{IsTerminal as _, Write as _};
 
@@ -3158,10 +3224,7 @@ fn choose_sources() -> Result<Vec<String>> {
     }
     let menu = source_menu();
     println!("请选择要下载的报纸：");
-    for (index, (_, label)) in menu.iter().enumerate() {
-        println!("  {}) {label}", index + 1);
-    }
-    println!("  0) 全部");
+    print_source_menu(&menu);
     print!("输入编号（逗号分隔可多选，支持 n-m 区间，直接回车或 0 表示全部）：");
     std::io::stdout().flush()?;
     let mut line = String::new();
@@ -3372,6 +3435,16 @@ fn parse_date(value: &str) -> Result<NaiveDate> {
 mod tests {
     use super::*;
     use std::{fs as std_fs, time::SystemTime};
+
+    #[test]
+    fn wraps_source_menu_into_columns() {
+        let entries: Vec<String> = (1..=63).map(|n| format!("{n}) 报纸{n}")).collect();
+        let lines = menu_lines(&entries, 80);
+        assert!(lines.len() < entries.len());
+        assert!(lines.iter().all(|line| display_width(line) <= 80));
+        assert!(lines[0].starts_with("1) 报纸1"));
+        assert!(lines[0].contains("17) 报纸17"));
+    }
 
     #[test]
     fn derives_stable_partial_paths_per_url() {
