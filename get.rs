@@ -44,7 +44,7 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 ];
 // 国内站点直连，不使用代理。
 const DOMESTIC_SOURCES: &[&str] = &[
-    "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "gmrb", "zhdsb", "wzb", "zqb",
+    "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
 ];
 
 type Aes128CbcEnc = cbc::Encryptor<Aes128>;
@@ -1781,6 +1781,282 @@ async fn download_and_merge_jfjb(client: &Client, date: NaiveDate) -> Result<()>
     Ok(())
 }
 
+async fn bjnews_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let url = format!(
+        "https://epaper.bjnews.com.cn/html/{}/{}/data.json",
+        date.format("%Y"),
+        date.format("%Y%m%d")
+    );
+    let response = client
+        .get(&url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {url}"))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let text = response
+        .error_for_status()
+        .with_context(|| format!("{url} returned an error"))?
+        .text()
+        .await?;
+    let json: Value =
+        serde_json::from_str(&text).with_context(|| format!("parsing JSON from {url}"))?;
+    let base = Url::parse(&url)?;
+    let mut entries: Vec<(String, PdfLink)> = Vec::new();
+    for page in json.as_array().into_iter().flatten() {
+        let page_no = page["pageNo"].as_str().unwrap_or("").trim();
+        let section_title = page_section_title(Some(page_no), page["pageName"].as_str());
+        let news_titles = page["onePageArticleList"]
+            .as_array()
+            .map(|articles| {
+                articles
+                    .iter()
+                    .filter_map(|article| article["mainTitle"].as_str())
+                    .map(|title| title.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|title| !title.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let Some(image) = page["pageImg"].as_str() else {
+            continue;
+        };
+        entries.push((
+            page_no.to_owned(),
+            PdfLink {
+                url: base
+                    .join(image)
+                    .with_context(|| format!("invalid image URL: {image}"))?,
+                section_title,
+                news_titles,
+            },
+        ));
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let links: Vec<_> = entries.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+async fn download_and_merge_bjnews(client: &Client, date: NaiveDate) -> Result<()> {
+    println!("Fetching 新京报 pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links("新京报", date, |day| bjnews_pages(client, day)).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    fs::create_dir_all(&output_dir).await?;
+    let output_name = format!("新京报-{}.pdf", day.format("%Y%m%d"));
+    download_and_merge_images(client, links, &output_dir, output_name, "bjn", None).await
+}
+
+async fn bjd_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let page_url = format!(
+        "https://www.bjd.com.cn/bjrb/mobile/{}/{stamp}/{stamp}_m.html",
+        date.format("%Y")
+    );
+    let response = client
+        .get(&page_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {page_url}"))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let html = response
+        .error_for_status()
+        .with_context(|| format!("{page_url} returned an error"))?
+        .text()
+        .await?;
+    let document = Html::parse_document(&html);
+    let base = Url::parse(&page_url)?;
+    let anchor_selector = Selector::parse("a").expect("valid anchor selector");
+    let name_selector = Selector::parse("span.img-title").expect("valid title selector");
+    let image_selector = Selector::parse("img").expect("valid image selector");
+
+    let mut titles: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        if !href.starts_with("./") || !href.contains("content_") {
+            continue;
+        }
+        let Some(page_id) = href.split('/').next().map(|part| part.trim_start_matches("./")) else {
+            continue;
+        };
+        let title = anchor
+            .text()
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !title.is_empty() {
+            let bucket = titles.entry(page_id.to_owned()).or_default();
+            if !bucket.contains(&title) {
+                bucket.push(title);
+            }
+        }
+    }
+
+    let names: Vec<String> = document
+        .select(&name_selector)
+        .map(|element| element.text().collect::<String>().trim().to_owned())
+        .collect();
+    let images: Vec<&str> = document
+        .select(&image_selector)
+        .filter_map(|element| element.value().attr("src"))
+        .filter(|src| src.contains("news-bjrb") && src.ends_with(".jpg"))
+        .collect();
+
+    let mut links = Vec::new();
+    for (name, image) in names.iter().zip(images) {
+        let url = base
+            .join(image)
+            .with_context(|| format!("invalid image URL: {image}"))?;
+        let page_id = url
+            .path()
+            .trim_end_matches('/')
+            .split('/')
+            .rev()
+            .nth(1)
+            .unwrap_or("")
+            .to_owned();
+        let number = page_id.rsplit('_').next().unwrap_or("").to_owned();
+        let section_title = format!("{} {name}", number.trim_start_matches('0'));
+        links.push(PdfLink {
+            url,
+            section_title: section_title.trim().to_owned(),
+            news_titles: titles.get(&page_id).cloned().unwrap_or_default(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+async fn download_and_merge_bjd(client: &Client, date: NaiveDate) -> Result<()> {
+    println!("Fetching 北京日报 pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links("北京日报", date, |day| bjd_pages(client, day)).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    fs::create_dir_all(&output_dir).await?;
+    let output_name = format!("北京日报-{}.pdf", day.format("%Y%m%d"));
+    download_and_merge_images(client, links, &output_dir, output_name, "bjd", None).await
+}
+
+const STDAILY_API: &str = "https://epaper.stdaily.com/stdailynewspaperapi";
+const STDAILY_SITE_ID: &str = "811c18b08cf04e79be3b67d6902ee1a7";
+
+fn strip_html_tags(text: &str) -> String {
+    let mut out = String::new();
+    let mut inside = false;
+    for character in text.chars() {
+        match character {
+            '<' => inside = true,
+            '>' => inside = false,
+            _ if !inside => out.push(character),
+            _ => {}
+        }
+    }
+    out
+}
+
+async fn stdaily_request(client: &Client, path: &str, body: Value) -> Result<Value> {
+    let token = std::env::var("STDAILY_TOKEN")
+        .context("科技日报需要登录：请设置 STDAILY_TOKEN（及 STDAILY_COOKIE）")?;
+    let mut request = client
+        .post(format!("{STDAILY_API}/{path}"))
+        .header("accessToken", token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header("x-requested-with", "XMLHttpRequest")
+        .header(reqwest::header::ORIGIN, "https://epaper.stdaily.com")
+        .header(
+            reqwest::header::REFERER,
+            "https://epaper.stdaily.com/statics/technology-site/index.html",
+        )
+        .body(body.to_string());
+    if let Ok(cookie) = std::env::var("STDAILY_COOKIE") {
+        request = request.header(reqwest::header::COOKIE, cookie);
+    }
+    let response = request
+        .send()
+        .await
+        .with_context(|| format!("requesting {STDAILY_API}/{path}"))?
+        .error_for_status()?;
+    let json: Value = serde_json::from_str(&response.text().await?)?;
+    if json["status"].as_i64() != Some(200) {
+        bail!(
+            "科技日报 API 错误: {}",
+            json["msg"].as_str().unwrap_or("unknown")
+        );
+    }
+    Ok(json)
+}
+
+async fn stdaily_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let json = stdaily_request(
+        client,
+        "article/period/periodTime",
+        serde_json::json!({
+            "code": "KJRB",
+            "periodTime": date.format("%Y-%m-%d").to_string(),
+            "siteId": STDAILY_SITE_ID,
+        }),
+    )
+    .await?;
+    let mut editions: Vec<&Value> = json["obj"]["editionList"]
+        .as_array()
+        .map(|list| list.iter().collect())
+        .unwrap_or_default();
+    editions.sort_by_key(|edition| edition["weight"].as_i64().unwrap_or(0));
+
+    let mut links = Vec::new();
+    for edition in editions {
+        let mut news_titles = Vec::new();
+        match stdaily_request(
+            client,
+            "article/article/editionId",
+            serde_json::json!({"siteId": STDAILY_SITE_ID, "id": edition["id"]}),
+        )
+        .await
+        {
+            Ok(articles) => {
+                for article in articles["list"].as_array().into_iter().flatten() {
+                    let title = strip_html_tags(article["title"].as_str().unwrap_or(""))
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    if !title.is_empty() && !news_titles.contains(&title) {
+                        news_titles.push(title);
+                    }
+                }
+            }
+            Err(error) => eprintln!(
+                "Failed to fetch titles for {}: {error:#}",
+                edition["editionName"].as_str().unwrap_or("")
+            ),
+        }
+        let image = edition["editionImg"].as_str().unwrap_or("");
+        if image.starts_with("http") && image.len() > 3 {
+            let pdf = format!("{}pdf", &image[..image.len() - 3]);
+            links.push(PdfLink {
+                url: Url::parse(&pdf).with_context(|| format!("invalid PDF URL: {pdf}"))?,
+                section_title: edition["editionName"].as_str().unwrap_or("").to_owned(),
+                news_titles,
+            });
+        }
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+async fn download_and_merge_stdaily(client: &Client, date: NaiveDate) -> Result<()> {
+    println!("Fetching 科技日报 pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links("科技日报", date, |day| stdaily_pages(client, day)).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    let files = download_all_files(client, links, &output_dir).await?;
+    let output_path = output_dir.join(format!("科技日报-{}.pdf", day.format("%Y%m%d")));
+    merge_pdfs(&files, &output_path)?;
+    println!("Merged PDF written to {}", output_path.display());
+    Ok(())
+}
+
 fn edition_url(date: NaiveDate, overseas: bool) -> Result<Url> {
     let (edition, layout) = if overseas {
         ("rmrbhwb", "node_01.html")
@@ -1868,6 +2144,9 @@ fn source_menu() -> Vec<(String, String)> {
     sources.push(("qdrb".to_owned(), "青岛日报".to_owned()));
     sources.push(("hljrb".to_owned(), "黑龙江日报".to_owned()));
     sources.push(("jfjb".to_owned(), "解放军报".to_owned()));
+    sources.push(("bjnews".to_owned(), "新京报".to_owned()));
+    sources.push(("bjrb".to_owned(), "北京日报".to_owned()));
+    sources.push(("kjrb".to_owned(), "科技日报".to_owned()));
     for (code, name, _) in IMAGE_PAPERS {
         sources.push(((*code).to_owned(), (*name).to_owned()));
     }
@@ -2059,6 +2338,9 @@ async fn run() -> Result<()> {
             "jiefang" => download_and_merge_jiefang(&client, date).await,
             "jjrb" => download_and_merge_jingji(&client, date).await,
             "jfjb" => download_and_merge_jfjb(&client, date).await,
+            "bjnews" => download_and_merge_bjnews(&client, date).await,
+            "bjrb" => download_and_merge_bjd(&client, date).await,
+            "kjrb" => download_and_merge_stdaily(&client, date).await,
             "qdrb" => {
                 download_and_merge_listed(&client, date, "青岛日报", |day| {
                     format!(

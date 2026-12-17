@@ -1085,6 +1085,149 @@ async def downloadJfjb(d):
     files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], day_dir)
     await mergeFiles(os.path.join(day_dir, _editionPdf("解放军报", day)), files)
 
+async def bjnewsPages(session, d):
+    url = (
+        f"https://epaper.bjnews.com.cn/html/{d.year:04}/"
+        f"{d.year:04}{d.month:02}{d.day:02}/data.json"
+    )
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+    pages = []
+    for page in sorted(data, key=lambda page: page.get("pageNo") or ""):
+        title = " ".join(
+            part for part in ((page.get("pageNo") or "").strip(), (page.get("pageName") or "").strip()) if part
+        )
+        news_titles = []
+        for article in page.get("onePageArticleList") or []:
+            article_title = " ".join((article.get("mainTitle") or "").split())
+            if article_title and article_title not in news_titles:
+                news_titles.append(article_title)
+        image = page.get("pageImg")
+        if image:
+            pages.append((title or f"第{page.get('pageNo')}版", news_titles, urljoin(url, image)))
+    return pages or None
+
+
+async def downloadBjnews(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("新京报", lambda day: bjnewsPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, "bjn")
+    await mergeFiles(os.path.join(day_dir, _editionPdf("新京报", day)), files)
+
+async def bjdPages(session, d):
+    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+    page_url = f"https://www.bjd.com.cn/bjrb/mobile/{d.year:04}/{stamp}/{stamp}_m.html"
+    async with session.get(page_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    titles = {}
+    for anchor in re.finditer(r'<a[^>]+href="\./(\d{8}_\d{3})/[^"]+"[^>]*>(.*?)</a>', html, re.S):
+        page_id = anchor.group(1)
+        title = " ".join(re.sub(r"<[^>]+>", "", anchor.group(2)).split())
+        if title:
+            bucket = titles.setdefault(page_id, [])
+            if title not in bucket:
+                bucket.append(title)
+    pages = []
+    for entry in re.finditer(
+        r'<span class="img-title">\s*([^<]*?)\s*</span>\s*<img src="(\./[^"]+\.jpg)"', html, re.S
+    ):
+        name = entry.group(1).strip()
+        image_url = urljoin(page_url, entry.group(2))
+        page_match = re.search(r"(\d{8}_\d{3})", image_url)
+        if not page_match:
+            continue
+        page_id = page_match.group(1)
+        number = page_id.rsplit("_", 1)[1]
+        pages.append((f"{int(number):02d} {name}".strip(), titles.get(page_id, []), image_url))
+    return pages or None
+
+
+async def downloadBjd(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("北京日报", lambda day: bjdPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, "bjd")
+    await mergeFiles(os.path.join(day_dir, _editionPdf("北京日报", day)), files)
+
+STDAILY_API = "https://epaper.stdaily.com/stdailynewspaperapi"
+STDAILY_SITE_ID = "811c18b08cf04e79be3b67d6902ee1a7"
+
+
+async def stdailyRequest(session, path, body):
+    token = os.environ.get("STDAILY_TOKEN")
+    if not token:
+        raise RuntimeError("科技日报需要登录：请设置 STDAILY_TOKEN（及 STDAILY_COOKIE）")
+    headers = {
+        "accessToken": token,
+        "Content-Type": "application/json",
+        "x-requested-with": "XMLHttpRequest",
+        "Origin": "https://epaper.stdaily.com",
+        "Referer": "https://epaper.stdaily.com/statics/technology-site/index.html",
+    }
+    cookie = os.environ.get("STDAILY_COOKIE")
+    if cookie:
+        headers["Cookie"] = cookie
+    async with session.post(f"{STDAILY_API}/{path}", json=body, headers=headers) as resp:
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+    if data.get("status") != 200:
+        raise RuntimeError(f"科技日报 API 错误: {data.get('msg') or data.get('status')}")
+    return data
+
+
+async def stdailyPages(session, d):
+    date = f"{d.year:04}-{d.month:02}-{d.day:02}"
+    data = await stdailyRequest(
+        session,
+        "article/period/periodTime",
+        {"code": "KJRB", "periodTime": date, "siteId": STDAILY_SITE_ID},
+    )
+    editions = sorted(
+        (data.get("obj") or {}).get("editionList") or [],
+        key=lambda edition: edition.get("weight") or 0,
+    )
+    pages = []
+    for edition in editions:
+        news_titles = []
+        try:
+            articles = await stdailyRequest(
+                session,
+                "article/article/editionId",
+                {"siteId": STDAILY_SITE_ID, "id": edition["id"]},
+            )
+            for article in articles.get("list") or []:
+                title = " ".join(re.sub(r"<[^>]+>", "", article.get("title") or "").split())
+                if title and title not in news_titles:
+                    news_titles.append(title)
+        except Exception as error:
+            print(f"Failed to fetch titles for {edition.get('editionName')}: {error}")
+        image = edition.get("editionImg") or ""
+        if image.startswith("http"):
+            pages.append((edition.get("editionName") or f"第{edition.get('editionCode')}版", news_titles, image[:-3] + "pdf"))
+    return pages or None
+
+
+async def downloadStdaily(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("科技日报", lambda day: stdailyPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    page_titles = [page[0] for page in pages]
+    pdf_urls = [page[2] for page in pages]
+    for title, pdf_url in zip(page_titles, pdf_urls):
+        print(title, pdf_url)
+    files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], day_dir)
+    await mergeFiles(os.path.join(day_dir, _editionPdf("科技日报", day)), files)
+
 def parse_date(value):
     if re.fullmatch(r"[0-9]{8}", value):
         date_format = "%Y%m%d"
@@ -1117,6 +1260,9 @@ SOURCES = (
         ("qdrb", "青岛日报", lambda d, o: downloadQingdaoDaily(d)),
         ("hljrb", "黑龙江日报", lambda d, o: downloadHeilongjiangDaily(d)),
         ("jfjb", "解放军报", lambda d, o: downloadJfjb(d)),
+        ("bjnews", "新京报", lambda d, o: downloadBjnews(d)),
+        ("bjrb", "北京日报", lambda d, o: downloadBjd(d)),
+        ("kjrb", "科技日报", lambda d, o: downloadStdaily(d)),
     ]
     + [
         (
@@ -1206,7 +1352,7 @@ def selectSources(requested):
 
 
 PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
-DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "gmrb", "zhdsb", "wzb", "zqb"}
+DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "kjrb", "gmrb", "zhdsb", "wzb", "zqb"}
 
 
 async def main():

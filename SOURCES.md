@@ -21,6 +21,8 @@
 | 青岛日报 | epaper.qingdaonews.com | ✅ 每版一个 PDF | 直接合并 |
 | 黑龙江日报 | epaper.hljnews.cn | ✅ 每版一个 PDF | 直接合并 |
 | 解放军报 | www.81.cn `_szb/jfjb/YYYY/MM/DD/index.json` | ✅ 每版一个 PDF，二级书签为文章标题 | 直接合并 |
+| 新京报 | epaper.bjnews.com.cn `/html/YYYY/YYYYMMDD/data.json` | ✅ 整版图片（2600×3678），二级书签为文章标题 | 合并加书签 |
+| 北京日报 | www.bjd.com.cn/bjrb/dzb（移动版） | ✅ 整版图片（1200×1674），二级书签为文章标题 | 合并加书签 |
 | 中国日报美国版、台湾时报、新新闻 | 伟博线上看报 epaper.chinesedaily.com | ✅ 整版图片 | 合并加书签 |
 | 世界日报 SF/LA/NY/NJ/DC/BO/AT/CH/TX/SE | ep.worldjournal.com | ✅ 整版图片 | 合并加书签 |
 | 世界周刊 NW/LW/SW | ep.worldjournal.com | ✅ 整版图片 | 合并加书签 |
@@ -38,13 +40,13 @@
 | 中国教育报 | paper.jyb.cn | ❌ | 登录守卫页，2026-01-11 起仅前四版免费 |
 | 工人日报 | paper.workercn.cn | ❌ | 连接失败（502 / TLS 错误） |
 | 钱江晚报 | qjwb.tidenews.com.cn | ❌ | 腾讯 EdgeOne WAF 返回 567，无头 Chrome 也被拦截 |
-| 新京报 | epaper.bjnews.com.cn | ⚠️ | 有整版 JPG，但版面列表无法枚举（目录列表 403） |
+| 新京报（旧记录） | epaper.bjnews.com.cn | ✅ | 已接入：`/html/YYYY/YYYYMMDD/data.json` 提供每版整版图和文章标题 |
 | 南方日报 | epaper.southcn.com | ❌ | 电子报入口失效，跳转南方网文章页 |
 | 羊城晚报 | ep.ycwb.com | ❌ | 连接失败 |
 | 新民晚报 | xmwb.xinmin.cn | ❌ | 502 |
 | 扬子晚报 | epaper.yzwb.net | ❌ | 首页 200，版面页 500 |
-| 北京日报 | pc.bjd.com.cn | ⚠️ | JS 单页应用，接口尚未逆向 |
-| 科技日报 | epaper.stdaily.com | ⚠️ | JS 单页应用，接口尚未逆向 |
+| 北京日报（旧记录） | www.bjd.com.cn/bjrb/dzb | ✅ | 已接入：移动版索引中的整版 JPG（`news-bjrb-...-300.jpg`）可下载；同名 PDF 链接返回 404 |
+| 科技日报 | epaper.stdaily.com | ✅ | 已接入；需设置 `STDAILY_TOKEN` 和 `STDAILY_COOKIE`（登录凭证）。版面 PDF 地址 = 整版图地址把扩展名换成 `.pdf` |
 | 天津日报、今晚报、湖南日报、广州日报、四川日报、辽宁日报、重庆晨报 | 各官网 | ⚠️ | 站点可达，电子版结构各异，尚未逐个接入 |
 | 河南日报/大河报、潇湘晨报、成都商报、湖北日报、安徽日报、河北日报、宁夏日报、新疆日报、海南日报、大众日报、新华日报、济南时报、上海证券报、中国证券报、检察日报、农民日报、健康报、中国科学报 | 各电子报地址 | ❌ | 连接失败（502） |
 | 证券时报 | epaper.stcn.com | ❌ | 405 |
