@@ -13,7 +13,9 @@ anyhow = "1"
 base64 = "0.22"
 cbc = "0.1"
 chrono = "0.4"
+flate2 = "1"
 futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["webp"] }
 indicatif = "0.17"
 lopdf = "0.40"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }

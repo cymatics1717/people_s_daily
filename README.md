@@ -1,6 +1,6 @@
 # 人民日报 PDF 下载与合并
 
-本项目按指定日期抓取《人民日报》《人民日报海外版》和《中国日报香港版》（China Daily HK）的版面 PDF，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
+本项目按指定日期抓取《人民日报》《人民日报海外版》《中国日报香港版》（China Daily HK）、《中国日报全球版周刊》、《解放日报》《光明日报》《中华读书报》《文摘报》《中国青年报》《经济日报》《青岛日报》《黑龙江日报》《解放军报》、伟博线上看报的《中国日报美国版》《台湾时报》《新新闻》，以及《世界日报》的 10 个地区版和《世界周刊》3 个版本，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
 
 ## 处理流程
 
@@ -10,18 +10,54 @@
 4. 复用 HTTP 客户端并发下载 PDF，保存到 `YYYYMMDD/downloads/`。并发上限为 16；下载失败会报告，合并时只使用成功下载的文件。
 5. 按版面顺序合并 PDF。每个版面建立一级书签，版面中的每条新闻作为其二级书签；新闻书签跳转到对应版面 PDF 的首页。
 
+《经济日报》（`http://paper.ce.cn/pc/layout/YYYYMM/DD/node_01.html`）、《青岛日报》（`https://epaper.qingdaonews.com/qdrb/html/YYYY-MM/DD/node_1.htm`）和《黑龙江日报》（`http://epaper.hljnews.cn/hljrb/pc/layout/YYYYMM/DD/node_01.html`）每版都有独立 PDF，合并流程与人民网一致；《解放军报》则从 `http://www.81.cn/_szb/jfjb/YYYY/MM/DD/index.json` 读取每版 `paperPDF` 和文章标题。
+
 Python 合并时，若源 PDF 含有重复的 `/Ascent` 字典键，pypdf 会保留首个值并在写出时重建字典。程序只过滤这类重复提示并输出汇总，其他 pypdf 警告仍会显示；源 PDF 不会被修改。
 
-### China Daily HK
+### China Daily（香港版与全球版周刊）
 
-《中国日报香港版》取自 `https://www.chinadailyhk.com/hk/newspaper?pub_code=chinadaily` 背后的电子报接口，流程与人民网不同：
+《中国日报香港版》和《中国日报全球版周刊》取自 `https://www.chinadailyhk.com/hk/newspaper?pub_code=chinadaily` 背后的电子报接口，流程与人民网不同：
 
-1. 向 `https://www.chinadailyhk.com/api/epaper/pageList` 发送 POST 请求，JSON 请求体为 `{"code":"chinadaily","date":"YYYY-MM-DD"}`。请求体需用站点 JavaScript 中内嵌的固定密钥与 IV 做 AES-128-CBC（零填充）加密并 Base64 编码，同时带上浏览器 User-Agent、`Referer` 和 `XY-Api-Version`/`XY-Device-Type`/`XY-Lang` 请求头。
+1. 向 `https://www.chinadailyhk.com/api/epaper/pageList` 发送 POST 请求，JSON 请求体为 `{"code":"chinadaily","date":"YYYY-MM-DD"}`（全球版周刊的 `code` 为 `global-edition-weekly`）。请求体需用站点 JavaScript 中内嵌的固定密钥与 IV 做 AES-128-CBC（零填充）加密并 Base64 编码，同时带上浏览器 User-Agent、`Referer` 和 `XY-Api-Version`/`XY-Device-Type`/`XY-Lang` 请求头。
 2. 响应同样经过 AES-128-CBC 加密，解密后得到当天的版面列表（`page_no`、`page_name`、`pdf_url` 等）；按 `page_no` 排序。
 3. 从 `https://www.chinadailyhk.com` 拼接 `pdf_url` 并并发下载 PDF，保存到同一个 `YYYYMMDD/downloads/`。
 4. 按版面顺序合并，每个版面以 `page_name`（如 `Front Page`、`Business`）建立一级书签。该接口不提供新闻标题，因此没有二级书签。
 
-某日期没有版面时接口返回空列表，程序会报错退出。加密与解密由 Python 内置实现和 Rust 的 `aes`/`cbc` crate 完成。
+某日期没有版面时接口返回空列表，程序会向前最多回退 14 天使用最近一期（与图片版相同）。加密与解密由 Python 内置实现和 Rust 的 `aes`/`cbc` crate 完成。
+
+### 图片版电子报
+
+《解放日报》《世界日报》和伟博线上看报的《中国日报美国版》《台湾时报》《新新闻》，以及光明报系的《光明日报》《中华读书报》《文摘报》不提供 PDF，只有整版图片，因此每版先下载图片，再嵌入为单页 PDF，最后沿用同一套合并与书签流程：
+
+| 报纸 | 版面来源 | 书签 |
+| --- | --- | --- |
+| 解放日报 | `https://www.jfdaily.com/staticsg/data/journal/jfrb/YYYY-MM-DD/navi.json` 中每版的 `imgurl` | 版面号+版面名，二级为文章标题 |
+| 光明报系（gmrb 光明日报、zhdsb 中华读书报、wzb 文摘报） | `https://epaper.gmw.cn/{paper}/html/layout/YYYYMM/DD/node_NN.html` 中的整版图片 | 版面号+版面名，二级为文章标题 |
+| 中国青年报 | `http://zqb.cyol.com/pc/layout/YYYYMM/DD/node_NN.html` 中的整版图片（原图约 4215×6067） | 版面号+版面名，二级为文章标题 |
+| 世界日报（10 个地区版：SF、LA、NY、NJ、DC、BO、AT、CH、TX、SE）与世界周刊（NW 美东、LW 洛杉矶、SW 旧金山） | `https://ep.worldjournal.com/pub/{code}/{CODE}-YYYY-MM-DD.json`，图片请求需带 `Referer` | 版面号+版面名 |
+| 伟博线上看报（ZG 中国日报美国版、CLA 台湾时报、Journalist 新新闻） | `https://epaper.chinesedaily.com/{paper}/_MMDDYY/files/page/N.jpg`，页数取自 `files/search/book_config.js` 的 `textForPages` | 版面号（如 `A1`） |
+
+图片清晰度：光明报系的每版有多个分辨率变体（`.1` 约 1000 像素宽、`.2` 中等、不带后缀为原图）。程序优先使用不带后缀的原图：JPEG 以 `/DCTDecode` 原样嵌入；PNG（光明日报常见，例如 2069×2937）以 `/FlateDecode` + PNG predictor 原样嵌入。两种方式都不重新编码，画质与原图完全一致。
+
+图片版合并的文件名为 `解放日报-YYYYMMDD.pdf`、`光明日报-YYYYMMDD.pdf`、`中华读书报-YYYYMMDD.pdf`、`文摘报-YYYYMMDD.pdf`、`中国青年报-YYYYMMDD.pdf`、`世界日报-{CODE}-YYYYMMDD.pdf`、`世界周刊-{CODE}-YYYYMMDD.pdf`、`中国日报美国版-YYYYMMDD.pdf`、`台湾时报-YYYYMMDD.pdf` 和 `新新闻-YYYYMMDD.pdf`。
+
+如果请求日期尚未出报（例如北京时间当天上午的美国报纸，或每周出版的中华读书报），程序会向前最多回退 14 天，使用最近一期，并在输出中提示；合并文件名和单版下载都保存到**实际版面日期**对应的目录（例如请求 `20261217` 但使用 12-16 的版面时，文件写入 `20261216/`）。
+
+世界日报的版面清单有时会提前出现，而整版图片尚未发布（图片接口返回 HTTP 200 的 `Future date` 占位文本）。程序会先探测首页图片是否为 JPEG，不是则按未出报处理并回退。单页图片若不是有效 JPEG，会跳过该页并报告，最终输出会给出成功版数与总版数。
+
+多个来源按顺序处理，单个来源失败只打印错误，不会中断其余来源；只有全部来源都失败时程序才以非零状态退出。
+
+## 命令行选项
+
+不带 `--source` 运行时，如果标准输入是终端，会先打印报纸菜单：输入编号（逗号分隔可多选，支持 `n-m` 区间，例如 `9-12`），直接回车或 `0` 表示全部；非交互环境（如脚本、定时任务）默认下载全部。
+
+```bash
+python get.py 20261214 --source jiefang --source wj-la
+cargo run --release -- --source cla,wj-ny 20261214
+```
+
+- `--source NAME`（`-s`）：只下载指定来源，可重复或逗号分隔，`all` 表示全部；来源代码见菜单。
+- `--proxy URL`：指定 HTTP 代理，如 `http://127.0.0.1:7890`；不指定时使用 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量（Python 端通过 aiohttp 的 `trust_env` 读取，Rust 端由 reqwest 默认读取）。
 
 ## Python
 
@@ -49,7 +85,7 @@ cargo run --release -- 2026-12-14
 ## 输出
 
 - 单版 PDF 下载到当前工作目录下的 `YYYYMMDD/downloads/`。
-- 合并文件写到当前工作目录下的 `YYYYMMDD/`，文件名为 `人民日报-YYYYMMDD.pdf`、`人民日报-海外版-YYYYMMDD.pdf` 和 `ChinaDailyHK-YYYYMMDD.pdf`。
+- 合并文件写到当前工作目录下的 `YYYYMMDD/`，例如 `人民日报-YYYYMMDD.pdf`、`人民日报-海外版-YYYYMMDD.pdf`、`ChinaDailyHK-YYYYMMDD.pdf`、`ChinaDailyGlobalWeekly-YYYYMMDD.pdf`、`解放日报-YYYYMMDD.pdf`、`光明日报-YYYYMMDD.pdf`、`中华读书报-YYYYMMDD.pdf`、`文摘报-YYYYMMDD.pdf`、`中国青年报-YYYYMMDD.pdf`、`经济日报-YYYYMMDD.pdf`、`青岛日报-YYYYMMDD.pdf`、`黑龙江日报-YYYYMMDD.pdf`、`解放军报-YYYYMMDD.pdf`、`世界日报-{CODE}-YYYYMMDD.pdf`、`世界周刊-{CODE}-YYYYMMDD.pdf`、`中国日报美国版-YYYYMMDD.pdf`、`台湾时报-YYYYMMDD.pdf`、`新新闻-YYYYMMDD.pdf`。
 - `cargo test` 运行 Rust 单元测试。
 
 ## PDF 对比结果（2026-12-14）
@@ -135,4 +171,4 @@ cargo run --release -- 2026-12-14
 
 ## 使用提示
 
-运行需要访问人民网电子报页面和 chinadailyhk.com。请遵守网站条款和内容版权要求；下载内容仅应在获授权的范围内用于个人阅读或研究，不要未经授权转载、分发或用于商业用途。
+运行需要访问人民网电子报页面、chinadailyhk.com、jfdaily.com、ep.worldjournal.com、epaper.chinesedaily.com、epaper.gmw.cn、zqb.cyol.com、paper.ce.cn 和 epaper.qingdaonews.com。请遵守网站条款和内容版权要求；下载内容仅应在获授权的范围内用于个人阅读或研究，不要未经授权转载、分发或用于商业用途。

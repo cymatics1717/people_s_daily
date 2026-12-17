@@ -1,7 +1,10 @@
 import argparse
 import base64
+import io
 import json
 import re
+import sys
+import zlib
 import asyncio
 import logging
 import aiohttp
@@ -18,6 +21,7 @@ import datetime
 from pypdf import PdfWriter
 
 DOWNLOAD_CHUNK_SIZE = 64 * 1024
+MAX_CONCURRENT_DOWNLOADS = os.cpu_count() or 1
 
 # AES-128-CBC with zero padding, used by the China Daily HK e-paper API.
 # The key and IV are the fixed values embedded in the site's JavaScript bundle.
@@ -171,6 +175,142 @@ class AES128CBC:
         return bytes(out).rstrip(b"\0")
 
 
+def jpeg_info(data):
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker == 0x01 or marker == 0xD8 or 0xD0 <= marker <= 0xD7:
+            i += 2
+            continue
+        if marker == 0xDA:
+            break
+        length = int.from_bytes(data[i + 2:i + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            height = int.from_bytes(data[i + 5:i + 7], "big")
+            width = int.from_bytes(data[i + 7:i + 9], "big")
+            components = data[i + 9]
+            return width, height, components
+        i += 2 + length
+    raise ValueError("not a JPEG image")
+
+
+def jpeg_to_pdf(jpeg):
+    width, height, components = jpeg_info(jpeg)
+    colorspace = {1: "/DeviceGray", 3: "/DeviceRGB", 4: "/DeviceCMYK"}.get(components)
+    if colorspace is None:
+        raise ValueError(f"unsupported JPEG color components: {components}")
+    content = f"q {width} 0 0 {height} 0 0 cm /Im0 Do Q".encode()
+    image = (
+        f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace {colorspace} /BitsPerComponent 8 /Filter /DCTDecode /Length {len(jpeg)} >>\nstream\n".encode()
+        + jpeg
+        + b"\nendstream"
+    )
+    return _singlePagePdf(width, height, content, image)
+
+
+def png_to_pdf(png):
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("not a PNG image")
+    pos = 8
+    idat = bytearray()
+    palette = None
+    width = height = bit_depth = color_type = interlace = None
+    while pos + 12 <= len(png):
+        length = int.from_bytes(png[pos:pos + 4], "big")
+        kind = png[pos + 4:pos + 8]
+        data = png[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width = int.from_bytes(data[0:4], "big")
+            height = int.from_bytes(data[4:8], "big")
+            bit_depth = data[8]
+            color_type = data[9]
+            interlace = data[12]
+        elif kind == b"PLTE":
+            palette = data
+        elif kind == b"IDAT":
+            idat += data
+        elif kind == b"IEND":
+            break
+    if None in (width, height, bit_depth, color_type, interlace):
+        raise ValueError("PNG header missing")
+    if bit_depth != 8 or interlace != 0:
+        raise ValueError("unsupported PNG format")
+    colors = {0: 1, 2: 3, 3: 1}.get(color_type)
+    if colors is None:
+        raise ValueError(f"unsupported PNG color type: {color_type}")
+    if color_type == 0:
+        colorspace = "/DeviceGray"
+    elif color_type == 2:
+        colorspace = "/DeviceRGB"
+    else:
+        if not palette:
+            raise ValueError("PNG palette missing")
+        colorspace = f"/Indexed [/DeviceRGB {len(palette) // 3 - 1} <{palette.hex()}>]"
+
+    content = f"q {width} 0 0 {height} 0 0 cm /Im0 Do Q".encode()
+    image = (
+        f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace {colorspace} /BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {colors} /BitsPerComponent 8 /Columns {width} >> /Length {len(idat)} >>\nstream\n".encode()
+        + bytes(idat)
+        + b"\nendstream"
+    )
+    return _singlePagePdf(width, height, content, image)
+
+
+def webp_to_pdf(webp):
+    try:
+        from PIL import Image
+    except ImportError as error:
+        raise ValueError("WebP 支持需要 Pillow（pip install pillow）") from error
+    with Image.open(io.BytesIO(webp)) as image:
+        rgb = image.convert("RGB")
+        width, height = rgb.size
+        raw = rgb.tobytes()
+    compressed = zlib.compress(raw)
+    content = f"q {width} 0 0 {height} 0 0 cm /Im0 Do Q".encode()
+    image_object = (
+        f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {len(compressed)} >>\nstream\n".encode()
+        + compressed
+        + b"\nendstream"
+    )
+    return _singlePagePdf(width, height, content, image_object)
+
+
+def image_to_pdf(data):
+    if data.startswith(b"\xff\xd8"):
+        return jpeg_to_pdf(data)
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return png_to_pdf(data)
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return webp_to_pdf(data)
+    raise ValueError("unsupported image format")
+
+
+def _singlePagePdf(width, height, content, image):
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>".encode(),
+        b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"\nendstream",
+        image,
+    ]
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode()
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += f"{offset:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
 class NewsTitleParser(HTMLParser):
     VOID_ELEMENTS = {
         "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -224,6 +364,20 @@ def extract_news_titles(html):
     return parser.titles
 
 
+def solve_bot_challenge(text):
+    """解析 EdgeOne 机器人挑战页，返回重试所需的 cookies。"""
+    numbers = {}
+    for name in ("WTKkN", "bOYDu", "wyeCN"):
+        match = re.search(name + r":(\d+)", text)
+        if not match:
+            return None
+        numbers[name] = int(match.group(1))
+    match = re.search(r"\(t,(\d+)\)", text)
+    if not match:
+        return None
+    return {"__tst_status": f"{sum(numbers.values())}#", "EO_Bot_Ssid": match.group(1)}
+
+
 class AsyncPDFDownloader:
     def __init__(self, max_concurrent_downloads: int = 5):
         """
@@ -265,7 +419,7 @@ class AsyncPDFDownloader:
         filepath = os.path.join(output_dir, filename)
 
         if session is None:
-            async with aiohttp.ClientSession() as session:
+            async with aiohttp.ClientSession(trust_env=True) as session:
                 return await self._download_pdf(url, filepath, filename, session)
         return await self._download_pdf(url, filepath, filename, session)
 
@@ -277,34 +431,56 @@ class AsyncPDFDownloader:
         session: aiohttp.ClientSession,
     ) -> Optional[str]:
         async with self.semaphore:
-            try:
-                async with session.get(url) as response:
-                    # Check for successful response
-                    if response.status != 200:
-                        print(f"Failed to download {url}: HTTP {response.status}")
-                        return None
+            attempts = 3
+            cookies = None
+            for attempt in range(attempts):
+                try:
+                    async with session.get(url, cookies=cookies) as response:
+                        # Check for successful response
+                        if response.status != 200:
+                            print(f"Failed to download {url}: HTTP {response.status}")
+                            return None
 
-                    # Get total file size
-                    total_size = int(response.headers.get('content-length', 0))
+                        # Get total file size
+                        total_size = int(response.headers.get('content-length', 0))
+                        written = 0
 
-                    # Use tqdm for progress tracking
-                    with tqdm_asyncio(
-                        total=total_size,
-                        unit='iB',
-                        unit_scale=True,
-                        desc=filename,
-                        disable=total_size == 0
-                    ) as progress_bar:
-                        async with aiofiles.open(filepath, 'wb') as f:
-                            async for chunk in response.content.iter_chunked(DOWNLOAD_CHUNK_SIZE):
-                                await f.write(chunk)
-                                progress_bar.update(len(chunk))
+                        first_chunk = await response.content.read(DOWNLOAD_CHUNK_SIZE)
+                        if first_chunk.startswith(b"<script") and b"EO_Bot_Ssid" in first_chunk:
+                            challenge = first_chunk + await response.content.read()
+                            cookies = solve_bot_challenge(challenge.decode("utf-8", "replace"))
+                            if cookies is None:
+                                raise IOError("unsolvable bot challenge")
+                            continue
 
-                return filepath
+                        # Use tqdm for progress tracking
+                        with tqdm_asyncio(
+                            total=total_size,
+                            unit='iB',
+                            unit_scale=True,
+                            desc=filename,
+                            disable=total_size == 0
+                        ) as progress_bar:
+                            async with aiofiles.open(filepath, 'wb') as f:
+                                await f.write(first_chunk)
+                                written += len(first_chunk)
+                                progress_bar.update(len(first_chunk))
+                                async for chunk in response.content.iter_chunked(DOWNLOAD_CHUNK_SIZE):
+                                    await f.write(chunk)
+                                    written += len(chunk)
+                                    progress_bar.update(len(chunk))
 
-            except Exception as e:
-                print(f"Error downloading {url}: {e}")
-                return None
+                    if total_size and written != total_size:
+                        raise IOError(f"incomplete download: {written}/{total_size} bytes")
+                    return filepath
+
+                except Exception as e:
+                    if attempt + 1 < attempts:
+                        await asyncio.sleep(1 + attempt)
+                        continue
+                    print(f"Error downloading {url}: {e}")
+                    return None
+            return None
 
     async def download_multiple_pdfs(
         self,
@@ -321,7 +497,7 @@ class AsyncPDFDownloader:
         Returns:
             List of downloaded file paths
         """
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(trust_env=True) as session:
             tasks = [
                 self.download_pdf(url, output_dir, session=session)
                 for url in urls
@@ -330,7 +506,7 @@ class AsyncPDFDownloader:
 
 async def download_all_files(pdf_urls, page_titles, news_titles, output_dir):
     # Example usage
-    downloader = AsyncPDFDownloader(max_concurrent_downloads=16)
+    downloader = AsyncPDFDownloader(max_concurrent_downloads=MAX_CONCURRENT_DOWNLOADS)
 
     # Download single PDF
     # single_url = "https://example.com/sample.pdf"
@@ -356,7 +532,7 @@ async def download_all_files(pdf_urls, page_titles, news_titles, output_dir):
 
 async def getPDFURL(u, session: Optional[aiohttp.ClientSession] = None):
     if session is None:
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(trust_env=True) as session:
             return (await _getPDFURL(u, session))[0]
     return (await _getPDFURL(u, session))[0]
 
@@ -411,7 +587,7 @@ async def mergeFiles(out_filename, files):
 
 async def getPDFsByDate(u, output_dir):
         print(u)
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(trust_env=True) as session:
             pages_re = re.compile(r".*pageLink.* href=\"?(.*html?)\"?>(.*)</a>")
             async with session.get(u) as resp:
                 ans = await resp.text()
@@ -482,19 +658,432 @@ async def _chinadailyRequest(session, endpoint, body):
     return data["data"]
 
 
-async def downloadChinaDailyHK(d, output_dir):
+CHINADAILY_PUBLICATIONS = [
+    ("chinadailyhk", "chinadaily", "中国日报香港版", "ChinaDailyHK"),
+    ("cdglobal", "global-edition-weekly", "中国日报全球版周刊", "ChinaDailyGlobalWeekly"),
+]
+
+
+async def chinaDailyPages(session, d, pub_code):
     date = f"{d.year:04}-{d.month:02}-{d.day:02}"
-    async with aiohttp.ClientSession() as session:
-        data = await _chinadailyRequest(session, "/epaper/pageList", {"code": "chinadaily", "date": date})
-    pages = sorted(data["list"], key=lambda page: page["page_no"])
-    if not pages:
-        raise RuntimeError(f"China Daily HK 没有 {date} 的版面")
+    data = await _chinadailyRequest(session, "/epaper/pageList", {"code": pub_code, "date": date})
+    return sorted(data["list"], key=lambda page: page["page_no"]) or None
+
+
+async def downloadChinaDaily(d, pub_code, paper_name, output_prefix):
+    async with aiohttp.ClientSession(trust_env=True) as session:
+        day, pages = await _recentPages(
+            paper_name, lambda day: chinaDailyPages(session, day, pub_code), d
+        )
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
     pdf_urls = [urljoin(CHINADAILY_ORIGIN, page["pdf_url"]) for page in pages]
     page_titles = [page["page_name"] or f"Page {page['page_no']}" for page in pages]
     for title, pdf_url in zip(page_titles, pdf_urls):
         print(title, pdf_url)
-    files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], output_dir)
-    await mergeFiles(os.path.join(output_dir, f'ChinaDailyHK-{d.year:04}{d.month:02}{d.day:02}.pdf'), files)
+    files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], day_dir)
+    await mergeFiles(os.path.join(day_dir, _editionPdf(output_prefix, day)), files)
+
+
+BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+
+async def downloadImagePages(pages, output_dir, prefix, headers=None):
+    """pages: [(一级书签, 二级书签列表, 整版图片 URL)]，下载整版图片并转换为单页 PDF。"""
+    downloader = AsyncPDFDownloader(max_concurrent_downloads=MAX_CONCURRENT_DOWNLOADS)
+    downloads_dir = os.path.join(output_dir, "downloads")
+    session_headers = {"User-Agent": BROWSER_USER_AGENT}
+    session_headers.update(headers or {})
+    async with aiohttp.ClientSession(headers=session_headers, trust_env=True) as session:
+        image_paths = await asyncio.gather(*(
+            downloader.download_pdf(
+                image_url,
+                downloads_dir,
+                filename=f"{prefix}_{index:02d}.img",
+                session=session,
+            )
+            for index, (_, _, image_url) in enumerate(pages, 1)
+        ))
+
+    files = []
+    for (section_title, news_titles, _), image_path in zip(pages, image_paths):
+        if not image_path:
+            print(f"Failed to download {section_title}")
+            continue
+        with open(image_path, "rb") as image_file:
+            image = image_file.read()
+        try:
+            pdf = image_to_pdf(image)
+        except ValueError as error:
+            print(f"Failed to convert {section_title}: {error}")
+            os.remove(image_path)
+            continue
+        pdf_path = os.path.splitext(image_path)[0] + ".pdf"
+        with open(pdf_path, "wb") as pdf_file:
+            pdf_file.write(pdf)
+        os.remove(image_path)
+        files.append((section_title, news_titles, pdf_path))
+    if len(files) < len(pages):
+        print(f"警告: {prefix}: 仅成功下载 {len(files)}/{len(pages)} 版")
+    if not files:
+        raise RuntimeError(f"{prefix}: 没有成功下载任何版面")
+    return files
+
+
+async def _recentPages(name, fetch, d, days=14):
+    """返回最近一个有版面的日期和版面列表；美国报纸在北京时间当天可能尚未出报。"""
+    for back in range(days + 1):
+        day = d - datetime.timedelta(days=back)
+        pages = await fetch(day)
+        if pages is not None:
+            if day != d:
+                print(f"{name} {d} 尚未出报，使用 {day} 的版面")
+            return day, pages
+    raise RuntimeError(f"{name}: 最近 {days + 1} 天都没有版面")
+
+
+def _editionPdf(prefix, day):
+    return f"{prefix}-{day.year:04}{day.month:02}{day.day:02}.pdf"
+
+
+def _dateDir(day):
+    return f"{day.year:04}{day.month:02}{day.day:02}"
+
+
+async def jiefangPages(session, d):
+    date = f"{d.year:04}-{d.month:02}-{d.day:02}"
+    url = f"https://www.jfdaily.com/staticsg/data/journal/jfrb/{date}/navi.json"
+    async with session.get(url) as resp:
+        if resp.status == 404 or "json" not in (resp.headers.get("Content-Type") or "").lower():
+            return None
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+    pages = []
+    for page in data.get("pages") or []:
+        section_title = " ".join(
+            part for part in (str(page.get("pnumber") or ""), (page.get("pname") or "").strip()) if part
+        )
+        news_titles = [
+            " ".join((article.get("title") or "").split())
+            for article in page.get("articleList") or []
+        ]
+        pages.append((section_title, [title for title in news_titles if title], page["imgurl"]))
+    return pages or None
+
+
+async def downloadJiefangDaily(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("解放日报", lambda day: jiefangPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, "jfrb")
+    await mergeFiles(os.path.join(day_dir, _editionPdf("解放日报", day)), files)
+
+
+WORLDJOURNAL_EDITIONS = [
+    ("SF", "旧金山版"),
+    ("LA", "洛杉矶版"),
+    ("NY", "纽约版"),
+    ("NJ", "新宾版"),
+    ("DC", "大华府版"),
+    ("BO", "波士顿版"),
+    ("AT", "美东南版"),
+    ("CH", "芝加哥版"),
+    ("TX", "德州版"),
+    ("SE", "西雅图/夏威夷版"),
+]
+
+
+WORLDJOURNAL_WEEKLIES = [
+    ("NW", "美东"),
+    ("LW", "洛杉矶"),
+    ("SW", "旧金山"),
+]
+
+
+async def worldJournalPages(session, d, edition_code):
+    date = f"{d.year:04}-{d.month:02}-{d.day:02}"
+    edition = edition_code.lower()
+    url = f"https://ep.worldjournal.com/pub/{edition}/{edition_code.upper()}-{date}.json"
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        raw = await resp.read()
+    if not raw.lstrip().startswith(b"{"):
+        return None
+    data = json.loads(raw)
+    pages = []
+    for issue in data.get("sessions") or []:
+        for page in issue.get("pages") or []:
+            title = " ".join(part for part in (page.get("pageno"), page.get("name")) if part)
+            pages.append((title, [], urljoin("https://ep.worldjournal.com/", page["pagefile"])))
+    if not pages:
+        return None
+    # 当天尚未发布时，图片接口对每页返回 HTTP 200 的 “Future date” 占位文本，
+    # 此时按未出报处理，让上层回退到最近一期。
+    async with session.get(
+        pages[0][2], headers={"Range": "bytes=0-3", "Referer": "https://ep.worldjournal.com/"}
+    ) as resp:
+        head = await resp.content.read(4)
+    if not head.startswith(b"\xff\xd8"):
+        return None
+    return pages
+
+
+async def downloadWorldJournal(d, edition_code, edition_name, output_prefix="世界日报"):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages(
+            f"{output_prefix}（{edition_name}）",
+            lambda day: worldJournalPages(session, day, edition_code),
+            d,
+        )
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(
+        pages,
+        day_dir,
+        f"wj_{edition_code.lower()}",
+        headers={"Referer": "https://ep.worldjournal.com/"},
+    )
+    await mergeFiles(os.path.join(day_dir, _editionPdf(f"{output_prefix}-{edition_code}", day)), files)
+
+
+WEIBOO_PUBLICATIONS = [
+    ("ZG", "中国日报美国版"),
+    ("CLA", "台湾时报"),
+    ("Journalist", "新新闻"),
+]
+
+
+async def weibooPages(session, d, paper_code):
+    stamp = f"{d.month:02}{d.day:02}{d.year % 100:02d}"
+    base = f"https://epaper.chinesedaily.com/{paper_code}/_{stamp}"
+    async with session.get(f"{base}/files/search/book_config.js") as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        config = await resp.text()
+    match = re.match(r"\s*var\s+textForPages\s*=\s*(.*?);?\s*$", config, re.S)
+    if not match:
+        return None
+    texts = json.loads(match.group(1))
+    pages = []
+    for index, text in enumerate(texts, 1):
+        pageno = next(
+            (line.strip() for line in text.splitlines()[:5] if re.fullmatch(r"[A-Z]\d{1,3}", line.strip())),
+            None,
+        )
+        pages.append((pageno or f"第{index}版", [], f"{base}/files/page/{index}.jpg"))
+    return pages or None
+
+
+async def downloadWeiboo(d, paper_code, paper_name):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages(
+            paper_name,
+            lambda day: weibooPages(session, day, paper_code),
+            d,
+        )
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, paper_code.lower())
+    await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
+
+
+IMAGE_PAPERS = [
+    ("gmrb", "光明日报", "https://epaper.gmw.cn/gmrb/html/layout/{stamp}"),
+    ("zhdsb", "中华读书报", "https://epaper.gmw.cn/zhdsb/html/layout/{stamp}"),
+    ("wzb", "文摘报", "https://epaper.gmw.cn/wzb/html/layout/{stamp}"),
+    ("zqb", "中国青年报", "http://zqb.cyol.com/pc/layout/{stamp}"),
+]
+
+
+def _stamp(day):
+    return f"{day.year:04}{day.month:02}/{day.day:02}"
+
+
+async def amucPages(session, layout):
+    pages = []
+    for number in range(1, 101):
+        url = f"{layout}/node_{number:02d}.html"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                break
+            resp.raise_for_status()
+            html = await resp.text()
+        title_match = re.search(r"<title>[^<]*</title>", html)
+        page_title = re.sub(r"<[^>]+>", "", title_match.group(0)) if title_match else ""
+        section_match = re.search(r"第(\d+)版[:：]([^<_]+)", page_title) or re.search(
+            r"(\d+)版[：:]([^<_]+)", page_title
+        )
+        section_title = (
+            f"{section_match.group(1)} {section_match.group(2).strip()}"
+            if section_match
+            else f"第{number}版"
+        )
+        image_match = re.search(r'<img[^>]+id="map"[^>]+src="([^"]+)"', html) or re.search(
+            r'<img[^>]+src="([^"]+\.jpg[^"]*)"', html
+        )
+        if not image_match:
+            continue
+        image_url = urljoin(url, image_match.group(1))
+        # 不带 .2 后缀的是原图（高分辨率 JPEG 或无损 PNG），.2 是压缩版
+        if image_url.endswith(".2"):
+            image_url = image_url[:-2]
+        news_titles = []
+        for anchor in re.finditer(r'<a[^>]+href="[^"]*content/[^"]+"[^>]*>(.*?)</a>', html, re.S):
+            title = " ".join(re.sub(r"<[^>]+>", "", anchor.group(1)).split())
+            if title and title not in news_titles:
+                news_titles.append(title)
+        pages.append((section_title, news_titles, image_url))
+    return pages or None
+
+
+async def downloadAmucPaper(d, paper_code, paper_name, layout_template):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages(
+            paper_name,
+            lambda day: amucPages(session, layout_template.format(stamp=_stamp(day))),
+            d,
+        )
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, paper_code)
+    await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
+
+
+async def jingjiPages(session, d):
+    layout = f"http://paper.ce.cn/pc/layout/{d.year:04}{d.month:02}/{d.day:02}"
+    pages = []
+    for number in range(1, 101):
+        url = f"{layout}/node_{number:02d}.html"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                break
+            resp.raise_for_status()
+            html = await resp.text()
+        title_match = re.search(r"<title>([^<]*)</title>", html)
+        section_title = f"{number:02d} {(title_match.group(1) if title_match else '').strip()}".strip()
+        pdf_match = re.search(r'href="([^"]+\.pdf)"[^>]*download', html) or re.search(
+            r'href="([^"]+\.pdf)"', html
+        )
+        if not pdf_match:
+            continue
+        news_titles = []
+        for anchor in re.finditer(r'<a[^>]+href="[^"]*content/[^"]+"[^>]*>(.*?)</a>', html, re.S):
+            title = " ".join(re.sub(r"<[^>]+>", "", anchor.group(1)).split())
+            if title and title not in news_titles:
+                news_titles.append(title)
+        pages.append((section_title, news_titles, urljoin(url, pdf_match.group(1))))
+    return pages or None
+
+
+async def downloadJingjiDaily(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("经济日报", lambda day: jingjiPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    page_titles = [page[0] for page in pages]
+    news_titles = [page[1] for page in pages]
+    pdf_urls = [page[2] for page in pages]
+    for title, pdf_url in zip(page_titles, pdf_urls):
+        print(title, pdf_url)
+    files = await download_all_files(pdf_urls, page_titles, news_titles, day_dir)
+    await mergeFiles(os.path.join(day_dir, _editionPdf("经济日报", day)), files)
+
+
+async def listedEditionPages(session, url):
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    pages = []
+    pending_title = None
+    seen = set()
+    for anchor in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
+        href = anchor.group(1)
+        text = " ".join(re.sub(r"<[^>]+>", "", anchor.group(2)).split())
+        title_match = re.match(r"第(\d+)版[：:](.+)", text)
+        if title_match:
+            pending_title = f"{int(title_match.group(1)):02} {title_match.group(2).strip()}"
+        elif href.lower().endswith(".pdf") and pending_title:
+            absolute = urljoin(url, href)
+            if absolute not in seen:
+                seen.add(absolute)
+                pages.append((pending_title, [], absolute))
+            pending_title = None
+    return pages or None
+
+
+async def downloadListedEdition(d, paper_name, prefix, url_for_day):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages(
+            paper_name, lambda day: listedEditionPages(session, url_for_day(day)), d
+        )
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    page_titles = [page[0] for page in pages]
+    pdf_urls = [page[2] for page in pages]
+    for title, pdf_url in zip(page_titles, pdf_urls):
+        print(title, pdf_url)
+    files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], day_dir)
+    await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
+
+
+async def downloadQingdaoDaily(d):
+    await downloadListedEdition(
+        d,
+        "青岛日报",
+        "qdrb",
+        lambda day: f"https://epaper.qingdaonews.com/qdrb/html/{day.year:04}-{day.month:02}/{day.day:02}/node_1.htm",
+    )
+
+
+async def downloadHeilongjiangDaily(d):
+    await downloadListedEdition(
+        d,
+        "黑龙江日报",
+        "hljrb",
+        lambda day: f"http://epaper.hljnews.cn/hljrb/pc/layout/{day.year:04}{day.month:02}/{day.day:02}/node_01.html",
+    )
+
+async def jfjbPages(session, d):
+    url = f"http://www.81.cn/_szb/jfjb/{d.year:04}/{d.month:02}/{d.day:02}/index.json"
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+    pages = []
+    for page in sorted(data.get("paperInfo") or [], key=lambda page: str(page.get("paperNumber") or "")):
+        number = str(page.get("paperNumber") or "").strip()
+        section_title = " ".join(
+            part for part in (number, (page.get("paperBk") or "").strip()) if part
+        ) or f"第{number}版"
+        news_titles = []
+        for item in page.get("xyList") or []:
+            title = " ".join((item.get("title") or "").split())
+            if title and title not in news_titles:
+                news_titles.append(title)
+        pdf = page.get("paperPDF")
+        if pdf:
+            pages.append((section_title, news_titles, urljoin(url, pdf)))
+    return pages or None
+
+
+async def downloadJfjb(d):
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("解放军报", lambda day: jfjbPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    page_titles = [page[0] for page in pages]
+    pdf_urls = [page[2] for page in pages]
+    for title, pdf_url in zip(page_titles, pdf_urls):
+        print(title, pdf_url)
+    files = await download_all_files(pdf_urls, page_titles, [[] for _ in pages], day_dir)
+    await mergeFiles(os.path.join(day_dir, _editionPdf("解放军报", day)), files)
 
 def parse_date(value):
     if re.fullmatch(r"[0-9]{8}", value):
@@ -509,15 +1098,146 @@ def parse_date(value):
         raise argparse.ArgumentTypeError(f"无效日期: {value}") from error
 
 
+SOURCES = (
+    [
+        ("rmrb", "人民日报", lambda d, o: downloadRMRB(d, o)),
+        ("rmrbhwb", "人民日报海外版", lambda d, o: downloadRMRB_HWB(d, o)),
+    ]
+    + [
+        (
+            source_id,
+            name,
+            lambda d, o, pub=pub, name=name, prefix=prefix: downloadChinaDaily(d, pub, name, prefix),
+        )
+        for source_id, pub, name, prefix in CHINADAILY_PUBLICATIONS
+    ]
+    + [
+        ("jiefang", "解放日报", lambda d, o: downloadJiefangDaily(d)),
+        ("jjrb", "经济日报", lambda d, o: downloadJingjiDaily(d)),
+        ("qdrb", "青岛日报", lambda d, o: downloadQingdaoDaily(d)),
+        ("hljrb", "黑龙江日报", lambda d, o: downloadHeilongjiangDaily(d)),
+        ("jfjb", "解放军报", lambda d, o: downloadJfjb(d)),
+    ]
+    + [
+        (
+            code,
+            name,
+            lambda d, o, code=code, name=name, tpl=tpl: downloadAmucPaper(d, code, name, tpl),
+        )
+        for code, name, tpl in IMAGE_PAPERS
+    ]
+    + [
+        (code.lower(), name, lambda d, o, code=code, name=name: downloadWeiboo(d, code, name))
+        for code, name in WEIBOO_PUBLICATIONS
+    ]
+    + [
+        (
+            f"wj-{code.lower()}",
+            f"世界日报（{name}）",
+            lambda d, o, code=code, name=name: downloadWorldJournal(d, code, name),
+        )
+        for code, name in WORLDJOURNAL_EDITIONS
+    ]
+    + [
+        (
+            f"wj-{code.lower()}",
+            f"世界周刊（{name}）",
+            lambda d, o, code=code, name=name: downloadWorldJournal(d, code, name, "世界周刊"),
+        )
+        for code, name in WORLDJOURNAL_WEEKLIES
+    ]
+)
+
+
+def parseSourceList(value):
+    codes = [code for code, _, _ in SOURCES]
+    result = []
+    for item in re.split(r"[,，]", value):
+        item = item.strip()
+        if item == "all":
+            result.extend(codes)
+        elif item in codes:
+            result.append(item)
+        else:
+            raise argparse.ArgumentTypeError(
+                f"无效来源: {item}（可选: {', '.join(codes)} 或 all）"
+            )
+    return result
+
+
+def selectSources(requested):
+    """requested: --source 解析出的列表；为空时在终端打印菜单。"""
+    all_codes = [code for code, _, _ in SOURCES]
+    if requested:
+        selected = {code for group in requested for code in group}
+    elif sys.stdin.isatty():
+        print("请选择要下载的报纸：")
+        for index, (_, label, _) in enumerate(SOURCES, 1):
+            print(f"  {index}) {label}")
+        print("  0) 全部")
+        raw = input("输入编号（逗号分隔可多选，支持 n-m 区间，直接回车或 0 表示全部）：").strip()
+        if not raw or raw == "0":
+            selected = set(all_codes)
+        else:
+            selected = set()
+            for token in re.split(r"[,，\s]+", raw):
+                if not token:
+                    continue
+                if token == "0":
+                    selected = set(all_codes)
+                    break
+                span = re.fullmatch(r"(\d+)-(\d+)", token)
+                if span:
+                    start, end = sorted((int(span.group(1)), int(span.group(2))))
+                    if not 1 <= start <= end <= len(SOURCES):
+                        raise SystemExit(f"无效区间: {token}")
+                    selected.update(SOURCES[number - 1][0] for number in range(start, end + 1))
+                elif token.isdigit() and 1 <= int(token) <= len(SOURCES):
+                    selected.add(SOURCES[int(token) - 1][0])
+                elif token in all_codes:
+                    selected.add(token)
+                else:
+                    raise SystemExit(f"无效选择: {token}")
+            if not selected:
+                selected = set(all_codes)
+    else:
+        selected = set(all_codes)
+    return [entry for entry in SOURCES if entry[0] in selected]
+
+
+PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
+DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "gmrb", "zhdsb", "wzb", "zqb"}
+
+
 async def main():
-    parser = argparse.ArgumentParser(description="下载并合并指定日期的人民日报 PDF")
+    parser = argparse.ArgumentParser(description="下载并合并指定日期的报纸 PDF")
     parser.add_argument("date", nargs="?", type=parse_date, help="日期：YYYYMMDD 或 YYYY-MM-DD，默认为今天")
-    d = parser.parse_args().date or datetime.date.today()
+    parser.add_argument("--source", "-s", action="append", type=parseSourceList, metavar="NAME",
+                        help="只下载指定来源（可重复或逗号分隔），可选 all")
+    parser.add_argument("--proxy", help="HTTP 代理地址，例如 http://127.0.0.1:7890；默认使用环境变量")
+    args = parser.parse_args()
+    d = args.date or datetime.date.today()
+    if args.proxy:
+        os.environ["HTTP_PROXY"] = args.proxy
+        os.environ["HTTPS_PROXY"] = args.proxy
     output_dir = f"{d.year:04}{d.month:02}{d.day:02}"
-    os.makedirs(output_dir, exist_ok=True)
-    await downloadRMRB(d, output_dir)
-    await downloadRMRB_HWB(d, output_dir)
-    await downloadChinaDailyHK(d, output_dir)
+    succeeded = 0
+    for code, name, download in selectSources(args.source):
+        # 国内站点直连：临时移除代理环境变量，结束后恢复。
+        saved_proxy = (
+            {key: os.environ.pop(key) for key in PROXY_ENV_KEYS if key in os.environ}
+            if code in DOMESTIC_SOURCES
+            else {}
+        )
+        try:
+            await download(d, output_dir)
+            succeeded += 1
+        except Exception as error:
+            print(f"Failed to download {name}: {error}")
+        finally:
+            os.environ.update(saved_proxy)
+    if not succeeded:
+        raise SystemExit(1)
 
 
 # http://paper.people.com.cn/rmrbhwb/pc/layout/202412/period.xml
