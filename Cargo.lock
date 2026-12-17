@@ -1104,13 +1104,17 @@ dependencies = [
 name = "people-pdf-downloader"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "anyhow",
+ "base64 0.22.1",
+ "cbc",
  "chrono",
  "futures-util",
  "indicatif",
  "lopdf",
  "reqwest",
  "scraper",
+ "serde_json",
  "tokio",
  "url",
 ]

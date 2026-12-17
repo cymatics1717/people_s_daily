@@ -1,6 +1,6 @@
 # 人民日报 PDF 下载与合并
 
-本项目按指定日期抓取《人民日报》和《人民日报海外版》的版面 PDF，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
+本项目按指定日期抓取《人民日报》《人民日报海外版》和《中国日报香港版》（China Daily HK）的版面 PDF，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
 
 ## 处理流程
 
@@ -11,6 +11,17 @@
 5. 按版面顺序合并 PDF。每个版面建立一级书签，版面中的每条新闻作为其二级书签；新闻书签跳转到对应版面 PDF 的首页。
 
 Python 合并时，若源 PDF 含有重复的 `/Ascent` 字典键，pypdf 会保留首个值并在写出时重建字典。程序只过滤这类重复提示并输出汇总，其他 pypdf 警告仍会显示；源 PDF 不会被修改。
+
+### China Daily HK
+
+《中国日报香港版》取自 `https://www.chinadailyhk.com/hk/newspaper?pub_code=chinadaily` 背后的电子报接口，流程与人民网不同：
+
+1. 向 `https://www.chinadailyhk.com/api/epaper/pageList` 发送 POST 请求，JSON 请求体为 `{"code":"chinadaily","date":"YYYY-MM-DD"}`。请求体需用站点 JavaScript 中内嵌的固定密钥与 IV 做 AES-128-CBC（零填充）加密并 Base64 编码，同时带上浏览器 User-Agent、`Referer` 和 `XY-Api-Version`/`XY-Device-Type`/`XY-Lang` 请求头。
+2. 响应同样经过 AES-128-CBC 加密，解密后得到当天的版面列表（`page_no`、`page_name`、`pdf_url` 等）；按 `page_no` 排序。
+3. 从 `https://www.chinadailyhk.com` 拼接 `pdf_url` 并并发下载 PDF，保存到同一个 `YYYYMMDD/downloads/`。
+4. 按版面顺序合并，每个版面以 `page_name`（如 `Front Page`、`Business`）建立一级书签。该接口不提供新闻标题，因此没有二级书签。
+
+某日期没有版面时接口返回空列表，程序会报错退出。加密与解密由 Python 内置实现和 Rust 的 `aes`/`cbc` crate 完成。
 
 ## Python
 
@@ -38,7 +49,7 @@ cargo run --release -- 2026-12-14
 ## 输出
 
 - 单版 PDF 下载到当前工作目录下的 `YYYYMMDD/downloads/`。
-- 合并文件写到当前工作目录下的 `YYYYMMDD/`，文件名为 `人民日报-YYYYMMDD.pdf` 和 `人民日报-海外版-YYYYMMDD.pdf`。
+- 合并文件写到当前工作目录下的 `YYYYMMDD/`，文件名为 `人民日报-YYYYMMDD.pdf`、`人民日报-海外版-YYYYMMDD.pdf` 和 `ChinaDailyHK-YYYYMMDD.pdf`。
 - `cargo test` 运行 Rust 单元测试。
 
 ## PDF 对比结果（2026-12-14）
@@ -124,4 +135,4 @@ cargo run --release -- 2026-12-14
 
 ## 使用提示
 
-运行需要访问人民网电子报页面。请遵守网站条款和内容版权要求；下载内容仅应在获授权的范围内用于个人阅读或研究，不要未经授权转载、分发或用于商业用途。
+运行需要访问人民网电子报页面和 chinadailyhk.com。请遵守网站条款和内容版权要求；下载内容仅应在获授权的范围内用于个人阅读或研究，不要未经授权转载、分发或用于商业用途。

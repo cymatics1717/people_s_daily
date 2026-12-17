@@ -5,13 +5,17 @@ use std::{
     time::Duration,
 };
 
+use aes::Aes128;
 use anyhow::{Context, Result, anyhow, bail};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use cbc::cipher::{BlockDecryptMut, BlockEncryptMut, KeyIvInit, block_padding::NoPadding};
 use chrono::{Datelike, Local, NaiveDate};
 use futures_util::future::{join_all, try_join_all};
 use indicatif::{MultiProgress, ProgressBar, ProgressDrawTarget, ProgressFinish, ProgressStyle};
 use lopdf::{Bookmark, Dictionary, Document, Object, ObjectId};
 use reqwest::Client;
 use scraper::{Html, Selector};
+use serde_json::Value;
 use tokio::{
     fs,
     io::{AsyncWriteExt, BufWriter},
@@ -22,6 +26,44 @@ use url::Url;
 const MAX_CONCURRENT_DOWNLOADS: usize = 16;
 const DOWNLOAD_DIR: &str = "downloads";
 const DOWNLOAD_WRITE_BUFFER_SIZE: usize = 64 * 1024;
+
+// China Daily HK encrypts its e-paper API bodies with AES-128-CBC (zero
+// padding). The key and IV are the fixed values embedded in the site's
+// JavaScript bundle.
+const CHINA_DAILY_ORIGIN: &str = "https://www.chinadailyhk.com";
+const CHINA_DAILY_KEY: &[u8; 16] = b"xingyuxingyu1888";
+const CHINA_DAILY_IV: &[u8; 16] = b"xingyukeji888888";
+const CHINA_DAILY_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+type Aes128CbcEnc = cbc::Encryptor<Aes128>;
+type Aes128CbcDec = cbc::Decryptor<Aes128>;
+
+fn china_daily_encrypt(plaintext: &[u8]) -> String {
+    let padded_len = plaintext.len().div_ceil(16) * 16;
+    let mut buffer = vec![0u8; padded_len];
+    buffer[..plaintext.len()].copy_from_slice(plaintext);
+    let encrypted = Aes128CbcEnc::new(CHINA_DAILY_KEY.into(), CHINA_DAILY_IV.into())
+        .encrypt_padded_mut::<NoPadding>(&mut buffer, padded_len)
+        .expect("zero-padded input is a whole number of AES blocks");
+    BASE64.encode(encrypted)
+}
+
+fn china_daily_decrypt(encoded: &[u8]) -> Result<Vec<u8>> {
+    let mut buffer = BASE64
+        .decode(encoded)
+        .context("base64-decoding the China Daily API response")?;
+    if buffer.is_empty() || buffer.len() % 16 != 0 {
+        bail!("China Daily API response is not a whole number of AES blocks");
+    }
+    let decrypted = Aes128CbcDec::new(CHINA_DAILY_KEY.into(), CHINA_DAILY_IV.into())
+        .decrypt_padded_mut::<NoPadding>(&mut buffer)
+        .map_err(|_| anyhow!("decrypting the China Daily API response"))?;
+    let end = decrypted
+        .iter()
+        .rposition(|byte| *byte != 0)
+        .map_or(0, |index| index + 1);
+    Ok(decrypted[..end].to_vec())
+}
 
 #[derive(Debug)]
 struct PageLink {
@@ -521,6 +563,96 @@ async fn download_and_merge(client: &Client, page_url: Url, output_dir: &Path, o
     Ok(())
 }
 
+async fn china_daily_pages(client: &Client, date: NaiveDate) -> Result<Vec<PdfLink>> {
+    let url = format!("{CHINA_DAILY_ORIGIN}/api/epaper/pageList");
+    let body = serde_json::json!({
+        "code": "chinadaily",
+        "date": date.format("%Y-%m-%d").to_string(),
+    });
+    let payload = china_daily_encrypt(body.to_string().as_bytes());
+    let response = client
+        .post(&url)
+        .header(reqwest::header::USER_AGENT, CHINA_DAILY_USER_AGENT)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(
+            reqwest::header::REFERER,
+            format!("{CHINA_DAILY_ORIGIN}/hk/newspaper?pub_code=chinadaily"),
+        )
+        .header("XY-Api-Version", "1.0")
+        .header("XY-Device-Type", "pc")
+        .header("XY-Lang", "en")
+        .body(payload)
+        .send()
+        .await
+        .with_context(|| format!("requesting {url}"))?
+        .error_for_status()
+        .with_context(|| format!("China Daily API returned an error: {url}"))?;
+    let raw = response.bytes().await?;
+    let decrypted = if raw.starts_with(b"{") {
+        raw.to_vec()
+    } else {
+        china_daily_decrypt(&raw)?
+    };
+    let json: Value =
+        serde_json::from_slice(&decrypted).context("parsing the China Daily API response")?;
+    if json.get("code").and_then(Value::as_i64) != Some(1) {
+        bail!(
+            "China Daily API error: {}",
+            json.get("message").and_then(Value::as_str).unwrap_or("unknown error")
+        );
+    }
+    let pages = json["data"]["list"]
+        .as_array()
+        .context("China Daily API response has no page list")?;
+    let mut links = Vec::with_capacity(pages.len());
+    for page in pages {
+        let page_no = page["page_no"]
+            .as_u64()
+            .context("China Daily page without page_no")?;
+        let pdf_path = page["pdf_url"]
+            .as_str()
+            .context("China Daily page without pdf_url")?;
+        let page_name = page["page_name"].as_str().unwrap_or("").trim();
+        let section_title = if page_name.is_empty() {
+            format!("Page {page_no}")
+        } else {
+            page_name.to_owned()
+        };
+        links.push((
+            page_no,
+            PdfLink {
+                url: Url::parse(&format!("{CHINA_DAILY_ORIGIN}{pdf_path}"))
+                    .with_context(|| format!("invalid China Daily PDF URL: {pdf_path}"))?,
+                section_title,
+                news_titles: Vec::new(),
+            },
+        ));
+    }
+    links.sort_by_key(|(page_no, _)| *page_no);
+    Ok(links.into_iter().map(|(_, link)| link).collect())
+}
+
+async fn download_and_merge_china_daily(
+    client: &Client,
+    date: NaiveDate,
+    output_dir: &Path,
+    output_name: String,
+) -> Result<()> {
+    println!("Fetching China Daily HK pages for {}", date.format("%Y-%m-%d"));
+    let links = china_daily_pages(client, date).await?;
+    if links.is_empty() {
+        bail!("China Daily HK has no pages for {}", date.format("%Y-%m-%d"));
+    }
+    for link in &links {
+        println!("{} {}", link.section_title, link.url);
+    }
+    let files = download_all_files(client, links, output_dir).await?;
+    let output_path = output_dir.join(output_name);
+    merge_pdfs(&files, &output_path)?;
+    println!("Merged PDF written to {}", output_path.display());
+    Ok(())
+}
+
 fn edition_url(date: NaiveDate, overseas: bool) -> Result<Url> {
     let (edition, layout) = if overseas {
         ("rmrbhwb", "node_01.html")
@@ -607,6 +739,13 @@ async fn run() -> Result<()> {
         overseas_url,
         &output_dir,
         format!("人民日报-海外版-{date_str}.pdf"),
+    )
+    .await?;
+    download_and_merge_china_daily(
+        &client,
+        date,
+        &output_dir,
+        format!("ChinaDailyHK-{date_str}.pdf"),
     )
     .await?;
     Ok(())
@@ -715,6 +854,23 @@ mod tests {
         )
         .unwrap();
         assert_eq!(titles, ["Headline one", "Headline two"]);
+    }
+
+    #[test]
+    fn china_daily_api_payload_round_trips_and_matches_known_ciphertext() {
+        let plaintext = br#"{"code":"chinadaily","date":"2026-12-16"}"#;
+        let encrypted = china_daily_encrypt(plaintext);
+        assert_eq!(
+            encrypted,
+            "fRgP6670Jxs9Pg4C6nqFXKETxofU+Y3Yg64eCvIQ7k7uagArc836k1la34sA3RbK"
+        );
+        assert_eq!(china_daily_decrypt(encrypted.as_bytes()).unwrap(), plaintext);
+
+        let short = b"short";
+        assert_eq!(
+            china_daily_decrypt(china_daily_encrypt(short).as_bytes()).unwrap(),
+            short
+        );
     }
 
     #[derive(Clone, Debug)]
