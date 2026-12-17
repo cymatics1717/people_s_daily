@@ -4578,12 +4578,18 @@ fn display_width(text: &str) -> usize {
 }
 
 fn menu_lines(entries: &[String], terminal_width: usize) -> Vec<String> {
-    let max_columns = 4.min(entries.len().max(1));
+    if entries.is_empty() {
+        return Vec::new();
+    }
+    let narrowest = entries.iter().map(|entry| display_width(entry)).min().unwrap_or(0) + 2;
+    let max_columns = entries.len().min((terminal_width / narrowest).max(1));
     for columns in (1..=max_columns).rev() {
         let rows = entries.len().div_ceil(columns);
         let widths: Vec<usize> = (0..columns)
             .map(|column| {
-                entries[column * rows..((column + 1) * rows).min(entries.len())]
+                let start = (column * rows).min(entries.len());
+                let end = ((column + 1) * rows).min(entries.len());
+                entries[start..end]
                     .iter()
                     .map(|entry| display_width(entry))
                     .max()
@@ -4979,8 +4985,12 @@ mod tests {
         let lines = menu_lines(&entries, 80);
         assert!(lines.len() < entries.len());
         assert!(lines.iter().all(|line| display_width(line) <= 80));
-        assert!(lines[0].starts_with("1) 报纸1"));
-        assert!(lines[0].contains("17) 报纸17"));
+        let joined = lines.join(" ");
+        for n in 1..=63 {
+            assert!(joined.contains(&format!("{n}) 报纸{n}")));
+        }
+        let wide = menu_lines(&entries, 160);
+        assert!(wide.len() <= lines.len());
     }
 
     #[test]

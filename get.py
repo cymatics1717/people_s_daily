@@ -2462,8 +2462,12 @@ def _display_width(text):
 
 
 def menuLines(entries, terminal_width=80):
-    """把菜单条目按列优先排成多列（每列宽度独立），返回每一行的文本。"""
-    for columns in range(min(4, len(entries)), 0, -1):
+    """把菜单条目按列优先排成多列（每列宽度独立），列数随终端宽度自动调整。"""
+    if not entries:
+        return []
+    narrowest = min(_display_width(entry) for entry in entries) + 2
+    max_columns = max(1, min(len(entries), terminal_width // narrowest))
+    for columns in range(max_columns, 0, -1):
         rows = -(-len(entries) // columns)
         widths = [
             max((_display_width(entry) for entry in entries[column * rows:(column + 1) * rows]), default=0) + 2
