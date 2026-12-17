@@ -1,105 +1,89 @@
 # 报刊来源清单
 
-记录已经尝试过的国内外报刊、支持情况和失败原因。最后更新：2026-12-17。
+记录已经尝试过的国内外报刊、支持情况和失败原因。最后更新：2026-12-18。
 
 - ✅ 已支持
 - ⚠️ 可访问但受限（画质、证书、入口稳定性等）
 - ❌ 不可用（付费、反爬或无法访问）
 
-网络策略：默认不使用代理（忽略 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）；需要代理时显式传 `--proxy`（本机测试用 `http://127.0.0.1:13080`）。国内站点始终直连。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`。
+网络策略：默认不使用代理（忽略 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）；需要代理时显式传 `--proxy`。国内站点始终直连。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`；中断的下载保留 `.part` 文件，下次运行用 HTTP Range 续传。
 
-## 已支持（94 个来源）
+## 已支持（229 个来源）
 
-| 报刊 | 来源平台 | 获取方式 | 输出 |
-| --- | --- | --- | --- |
-| 人民日报、人民日报海外版 | paper.people.com.cn | 每版一个 PDF | 直接合并 |
-| 中国日报香港版、中国日报全球版周刊 | chinadailyhk.com API（AES-128-CBC 加密） | 每版一个 PDF | 直接合并 |
-| 光明日报、中华读书报、文摘报 | epaper.gmw.cn | 整版图片 → 单页 PDF | 合并加书签 |
-| 中国青年报 | zqb.cyol.com | 整版图片（4215×6067） | 合并加书签 |
-| 解放日报 | jfdaily.com `navi.json` | 整版图片 | 合并加书签 |
-| 经济日报 | paper.ce.cn | 每版一个 PDF | 直接合并 |
-| 青岛日报、黑龙江日报 | epaper.qingdaonews.com / epaper.hljnews.cn | 每版一个 PDF | 直接合并 |
-| 解放军报 | www.81.cn `_szb/jfjb/YYYY/MM/DD/index.json` | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
-| 新京报 | epaper.bjnews.com.cn `/html/YYYY/YYYYMMDD/data.json` | 整版图片（2600×3678），二级书签为文章标题 | 合并加书签 |
-| 科技日报 | epaper.stdaily.com（访客 `uv/` 接口） | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
-| 北京日报、北京晚报、北京城市副中心报、北京商报、北京青年报 | www.bjd.com.cn / bjrbdzb.bjd.com.cn / bjsbdzb.bjd.com.cn / bqbdzb.bjd.com.cn | 整版图片（如 1200×1800），二级书签为文章标题 | 合并加书签 |
-| 中国日报美国版、台湾时报、新新闻 | 伟博线上看报 epaper.chinesedaily.com | 整版图片 | 合并加书签 |
-| 世界日报 SF/LA/NY/NJ/DC/BO/AT/CH/TX/SE | ep.worldjournal.com | 整版图片 | 合并加书签 |
-| 世界周刊 NW/LW/SW | ep.worldjournal.com | 整版图片 | 合并加书签 |
-| 天津日报、今晚报 | epaper.tianjinwe.com / jinwanbaoepaper.enorth.com.cn | 每版一个 PDF | 直接合并 |
-| 内蒙古日报 | szb.northnews.cn | 每版一个 PDF | 直接合并 |
-| 海南日报 | news.hndaily.cn | 每版一个 PDF | 直接合并 |
-| 河南日报 | newpaper.dahe.cn | 每版一个 PDF | 直接合并 |
-| 安徽日报 | szb.ahnews.com.cn | 每版一个 PDF | 直接合并 |
-| 贵州日报 | szb.eyesnews.cn | 每版一个 PDF | 直接合并 |
-| 河北日报 | hbrb.hebnews.cn | 每版一个 PDF | 直接合并 |
-| 吉林日报 | jlrbszb.dajilin.com | 每版一个 PDF | 直接合并 |
-| 宁夏日报 | szb.nxrb.cn | 每版一个 PDF | 直接合并 |
-| 青海日报 | epaper.tibet3.com/qhrb | 每版一个 PDF | 直接合并 |
-| 甘肃日报 | szb.gansudaily.com.cn | 每版一个 PDF | 直接合并 |
-| 辽宁日报 | epaper.lnd.com.cn | 每版一个 PDF | 直接合并 |
-| 新华日报 | xh.xhby.net | 每版一个 PDF | 直接合并 |
-| 大众日报 | paper.dzwww.com | 每版一个 PDF | 直接合并 |
-| 中国旅游报 | ctnews.com.cn/paper | 每版一个 PDF | 直接合并 |
-| 新华每日电讯 | mrdx.cn | 整版图片（PDF 链接已失效，源站提供 1500 像素宽整版图） | 合并加书签 |
-| 陕西日报 | esb.sxdaily.com.cn | 整版图片（2813×4082） | 合并加书签 |
-| 山西日报 | epaper.sxrb.com | 整版图片（1379×1941） | 合并加书签 |
-| 南方日报 | epaper.southcn.com | 整版图片（1434×2061） | 合并加书签 |
-| 湖北日报 | epaper.hubeidaily.net | 整版图片（1355×1981） | 合并加书签 |
-| 兵团日报 | epaper.bingtuannet.com | 整版图片（1427×1979），服务器很慢 | 合并加书签 |
-| 广州日报 | gzdaily.dayoo.com | 整版图片（2826×4038） | 合并加书签 |
-| 四川日报 | epaper.scdaily.cn | 整版图片（4171×6021） | 合并加书签 |
-| 云南日报 | yndaily.yunnan.cn | 整版图片（1200×1654） | 合并加书签 |
-| 中国文化报 | epaper.ccdy.cn | 整版图片（2131×3118） | 合并加书签 |
-| 福建日报 | fjrb.fjdaily.com | 整版图片 | 合并加书签 |
-| 检察日报 | newspaper.jcrb.com | 每版一个 PDF | 直接合并 |
-| 羊城晚报 | ep.ycwb.com | 每版一个 PDF | 直接合并 |
-| 扬子晚报 | epaper.yzwb.net | 每版一个 PDF | 直接合并 |
-| 华西都市报 | e.thecover.cn（PDF 托管于 wmgimg.thecover.cn） | 每版一个 PDF | 直接合并 |
-| 上海证券报 | paper.cnstock.com | 每版一个 PDF | 直接合并 |
-| 新民晚报 | paper.xinmin.cn | 每版一个 PDF | 直接合并 |
-| 工人日报 | www.workercn.cn/papers/grrb | 每版一个 PDF | 直接合并 |
-| 青岛晚报、青岛早报 | epaper.qingdaonews.com | 每版一个 PDF | 直接合并 |
-| 南国都市报 | szb.ngdsb.cn | 每版一个 PDF | 直接合并 |
-| 西海都市报 | epaper.tibet3.com/xhdsb | 每版一个 PDF | 直接合并 |
-| 新消息报、宁夏法治报 | szb.nxrb.cn | 每版一个 PDF | 直接合并 |
-| 安徽法治报 | szb.ahnews.com.cn/fzb | 每版一个 PDF | 直接合并 |
-| 江淮时报 | szb.ahnews.com.cn/jhsb | 每版一个 PDF | 直接合并 |
-| 安徽商报 | ahsbszb.ahnews.com.cn | 整版图片（2835×4252） | 合并加书签 |
-| 江西日报 | epaper.jxxw.com.cn | 每版一个 PDF（HTTPS 证书无效，仅该来源关闭证书校验） | 直接合并 |
-| 湖南日报 | epaper.voc.com.cn | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
-| 西藏日报、西藏商报、西藏法制报 | e.xzxw.com | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
-| 长江日报 | cjrb.cjn.cn | 每版一个 PDF | 直接合并 |
-| 郑州日报 | zzrb.zynews.cn | 每版一个 PDF | 直接合并 |
-| 南京日报 | njrb.njdaily.cn | 每版一个 PDF | 直接合并 |
-| 辽沈晚报、大连晚报、辽宁法治报 | epaper.lnd.com.cn | 每版一个 PDF | 直接合并 |
-| 深圳晚报、深圳商报 | sznews.com | 每版一个 PDF | 直接合并 |
-| 武汉晚报 | whwb.cjn.cn | 每版一个 PDF | 直接合并 |
-| 广西日报 | ssw.gxrb.com.cn | 每版一个 PDF（按版面 code 递增探测） | 直接合并 |
+按菜单顺序：人民日报、人民日报海外版、中国日报香港版、中国日报全球版周刊、解放日报、经济日报、解放军报、新京报、科技日报、北京日报、北京晚报、北京城市副中心报、北京商报、北京青年报、光明日报、中华读书报、文摘报、中国青年报、中国日报美国版、台湾时报、新新闻、世界日报（旧金山版）、世界日报（洛杉矶版）、世界日报（纽约版）、世界日报（新宾版）、世界日报（大华府版）、世界日报（波士顿版）、世界日报（美东南版）、世界日报（芝加哥版）、世界日报（德州版）、世界日报（西雅图/夏威夷版）、世界周刊（美东）、世界周刊（洛杉矶）、世界周刊（旧金山）、青岛日报、黑龙江日报、天津日报、今晚报、内蒙古日报、海南日报、河南日报、安徽日报、贵州日报、辽宁日报、新华日报、检察日报、扬子晚报、青岛晚报、青岛早报、南国都市报、长江日报、郑州日报、武汉晚报、佛山日报、大河报、河南商报、三亚日报、海南特区报、绵阳日报、资阳日报、珠海特区报、湛江晚报、东阳日报、慈溪日报、大同日报、红河日报、衡阳晚报、长治日报、上党晚报、三明日报、石狮日报、今日嵊州、太原日报、太原晚报、阳泉日报、阳泉晚报、贵港日报、今日儋州、今日千岛湖、衢州日报、衢州晚报、毕节日报、遂宁日报、湄洲日报、酉阳报、中国体育报、东方城乡报、黄山日报、联谊报、南昌日报、滕州日报、遵义晚报、沈阳日报、沈阳晚报、东方烟草报、彭水日报、靖江日报、铜梁报、河南日报农村版、河南法治报、大河健康报、大河美术报、荆门日报、荆门晚报、晋中日报、晶报、璧山报、忠州报、武隆报、万盛报、徐汇报、渝中报、河北日报、吉林日报、宁夏日报、青海日报、甘肃日报、中国旅游报、山西日报、陕西日报、南方日报、湖北日报、兵团日报、广州日报、福建日报、羊城晚报、西海都市报、新消息报、宁夏法治报、安徽法治报、江淮时报、安徽商报、西藏商报、西藏法制报、南京日报、辽沈晚报、大连晚报、辽宁法治报、深圳晚报、深圳商报、深圳特区报、石家庄日报、南宁晚报、三秦都市报、西藏日报藏文版、人民日报藏文版、青海藏文报、海峡导报、拉萨日报、安康日报、固原日报、甘肃经济日报、中国电子报、新乡日报、河南工人日报、茂名日报、岳阳日报、岳阳晚报、鄂尔多斯日报、金华日报、金华晚报、兰州日报、安徽农村版、辽宁农民报、四川日报、云南日报、中国文化报、大众日报、新华每日电讯、华西都市报、上海证券报、湖南日报、西藏日报、新民晚报、工人日报、江西日报、广西日报、春城晚报、内蒙古法制报、山西青年报、四川法治报、各界导报、贵州法治报、民族时报、四川工人日报、陕西工人报、滨州日报、广东科技报、新疆日报、富阳日报、中国黄金报、河源日报、西部法治报、和田日报、国际旅游岛商报、宜兴日报、赣南日报、法治时报、萍乡日报、菏泽日报、牡丹晚报、南昌晚报、余杭时报、鹰潭日报、阿勒泰日报、海宁日报、萧山日报、中国绿色时报、经济导报、中国经济时报、浙江日报、泰安日报、嘉兴日报、济宁晚报、中国新闻出版广电报、许昌日报、忻州日报、今日玉环、黔南日报、巴音郭楞日报、舟山晚报、京西时报、温州日报、温州晚报、温州都市报、洞头新闻、联合日报、Hindustan Times、Telegraph India。
+
+获取方式：
+- **每版一个 PDF（直接合并）**：多数方正电子报平台，如人民日报、光明日报、经济日报、各省市党报及其子报。
+- **整版图片（无损嵌入后合并）**：如解放日报、中国青年报、世界日报系列、伟博线上看报系列、陕西日报、四川日报、广州日报等。
+- **专用接口**：中国日报香港版/全球版周刊（AES 加密 API）、科技日报（访客接口）、解放军报（index.json）、新京报（data.json）、世界日报（JSON 索引）、四川日报（vlist）、云南日报系（pageImg）、中国文化报（zyk 图片接口）。
 
 图片版均为原图无损嵌入（JPEG `DCTDecode`；PNG `FlateDecode` + PNG predictor；WebP 解码后 `FlateDecode`），不重新编码。
 
-## 暂不可用
+## 暂不可用（探测失败清单）
+
+状态：`⚠️` 可访问但受限；`❌` 不可用。地址为尝试过的入口。
 
 ### 国内报刊
 
 | 报刊 | 地址 | 状态 | 原因 |
 | --- | --- | --- | --- |
-| 浙江日报 | zjrb.zjol.com.cn | ❌ | 版面只提供 300×432 缩略图 |
+| 钱江晚报 | qjwb.zjol.com.cn | ❌ | 版面只提供 300×488 缩略图（EdgeOne WAF 567） |
 | 重庆日报 | epaper.cqrb.cn | ❌ | 版面图仅 417×600，无 PDF |
-| 新疆日报 | xjrb.ts.cn | ⚠️ | 版面图 960×1364，清晰度一般；未找到 PDF |
-| 重庆晨报 | epaper.cqcb.com | ⚠️ | 整版图仅 967×1507，画质偏低 |
-| 文汇报 | wenhui.whb.cn / dzb.whb.cn | ❌ | 官网可达；其链接的数字报 dzb.whb.cn 无法连接 |
-| 中国经济时报 | cet.com.cn | ❌ | `epaper.cet.com.cn` 无法连接，官网无数字报入口 |
-| 中国日报（国内版） | epaper.chinadaily.com.cn | ❌ | 只有免费 HTML 文章；版面 PDF 属订阅制且域名 502 |
-| 财新周刊 / 财新网 | weekly.caixin.com / caixin.com | ❌ | 订阅制（财新通）；`epaper.caixin.com` 无法访问 |
-| 环球时报 | paper.huanqiu.com / epaper.globaltimes.cn | ❌ | 数字报已改订阅付费；旧免费版面 404 |
-| 中国教育报 | paper.jyb.cn | ❌ | 登录守卫页，2026-01-11 起仅前四版免费 |
-| 钱江晚报 | qjwb.tidenews.com.cn | ❌ | 腾讯 EdgeOne WAF 返回 567，无头 Chrome 也被拦截 |
-| 证券时报 | epaper.stcn.com | ❌ | 405 |
-| 国际金融报 | paper.people.com.cn/gjjrb | ❌ | 403 |
-| 潇湘晨报、成都商报、济南时报、中国证券报、农民日报、健康报、中国科学报 | 各电子报地址 | ❌ | 连接失败（502） |
-| 冬奥会会刊、冬残奥会会刊 | 北京日报网电子报目录 | ❌ | 索引未列出，未找到可下载地址（2022 年出版物） |
+| 重庆晨报 | epaper.cqcb.com | ❌ | 入口只显示最新一期，整版图 967×1507 |
+| 厦门日报、厦门晚报 | epaper.xmrb.com | ❌ | 整版图约 668 像素宽 |
+| 乌鲁木齐晚报 | szb.xinjiangnet.com.cn | ❌ | 整版图仅 438×629 |
+| 中国科学报 | news.sciencenet.cn | ❌ | 版面仅 524×752 GIF |
+| 证券时报 | epaper.stcn.com | ❌ | 整版图仅 611×887 |
+| 长沙晚报 | www.icswb.com | ❌ | 整版图仅 716×1028 |
+| 哈尔滨日报 | harbin.joyhua.cn | ❌ | 微报纸整版图仅 725×1052 |
+| 文汇报 | wenhui.whb.cn / dzb.whb.cn | ❌ | 数字报域名指向离线 CDN |
+| 中国日报（国内版） | epaper.chinadaily.com.cn | ❌ | 版面 PDF 属订阅制 |
+| 财新周刊 | weekly.caixin.com | ❌ | 订阅制（财新通） |
+| 环球时报 | paper.huanqiu.com | ❌ | 数字报 API 返回 401，需登录 |
+| 中国教育报 | paper.jyb.cn | ❌ | 403；部分版面付费 |
+| 中国证券报 | epaper.cs.com.cn | ❌ | 无法连接 |
+| 健康报 | epaper.jkb.com.cn | ❌ | 无法连接（主站 403） |
+| 生活报、新晚报 | epaper.hljnews.cn / hb.my399.com | ❌ | 403 |
+| 贵阳日报 | epaper.gywb.cn | ❌ | 数字报“升级中” |
+| 大连日报 | szb.dlxww.com | ❌ | 无法连接 |
+| 杭州日报 | hzdaily.hangzhou.com.cn | ❌ | 版面页无整版图 |
+| 海口日报 | szb.hkwb.net | ❌ | 无法连接 |
+| 合肥日报 | epaper.hf365.com | ❌ | 无法连接 |
+| 福州日报 | fzrb.fznews.com.cn | ❌ | 入口返回空内容 |
+| 南方都市报 | epaper.oeeee.com | ❌ | 版面地址返回 404 |
+| 海峡都市报 | epaper.nhaidu.com | ❌ | 无法连接 |
+| 江南都市报 | jiangxi.jxnews.com.cn/pdf | ❌ | PDF 索引页 301，无法定位当日版面 |
+| 兰州晚报 | lzwb.lzbs.com.cn | ❌ | 入口失效 |
+| 银川晚报 | ycwb.ycen.com.cn | ❌ | 入口失效 |
+| 西宁晚报 | xnwb.xnnews.com.cn | ❌ | 入口失效 |
+| 拉萨晚报 | www.lasaribao.com/lswb/ | ❌ | 404 |
+| 昆明日报 | times.clzg.cn | ❌ | 门户站无版面入口 |
+| 西安日报 | epaper.xiancn.com | ❌ | 门户站无版面入口 |
+| 成都日报 | www.cdrb.com.cn | ❌ | 电子报 API 需签名参数 |
+| 济南日报、济南时报 | e23.cn | ❌ | 纯 JS 应用，未逆向出接口 |
+| 农民日报 | szb.farmer.com.cn | ❌ | 纯 JS 应用，未逆向出接口 |
+| 中山日报 | epaper.zsnews.cn | ❌ | 405 / 纯 JS |
+| 上海新闻晨报、上海法治报 | newspaper.jfdaily.com | ❌ | Vue 应用，接口未逆向 |
+| 东方体育日报、社区版、新民周刊 | paper.xinmin.cn | ❌ | 版面编号需从当日首页动态获取 |
+| 呼和浩特日报 | — | ❌ | 未找到可用电子报域名 |
+| 长春日报 | ccrb.1news.cc | ❌ | 旧入口失效 |
+| 济宁日报 | epaper.jn001.com | ❌ | 跳转到内网地址 172.16.99.104 |
+| 无锡日报 | epaper.wxrb.com | ❌ | 门户为 JS 列表 |
+| 常州日报 | epaper.czrb.com | ❌ | 域名已出售 |
+| 南通日报 | epaper.ntrb.com.cn | ❌ | 版面索引停在 2025-09 |
+| 淄博日报、威海日报、德州日报、聊城日报、宿州拂晓报、淮安日报 | 各门户 | ❌ | 门户可达但无版面入口 |
+| 潇湘晨报、成都商报 | 各电子报地址 | ❌ | 连接失败 |
+| 冬奥会会刊、冬残奥会会刊 | 北京日报网电子报目录 | ❌ | 索引未列出（2022 年出版物） |
+
+### 索引过期/已停更
+
+| 报刊 | 地址 | 最后版面 |
+| --- | --- | --- |
+| 宁波日报、宁波晚报、东南商报 | daily.cnnb.com.cn | 2024-03-31 |
+| 燕赵都市报 | yzdsb.hebnews.cn | 2025-12-31 |
+| 桂林日报、桂林晚报 | epaper.guilinlife.com | 2020-12-19 |
+| 贵州都市报 | dsb.gzdsw.com | 2020-12-19 |
+| 深圳大周刊 | dtzbd.sznews.com | 2018-12-28 |
 
 ### 国外报刊
 
@@ -109,16 +93,21 @@
 | 华尔街日报 | ❌ | 401；电子报为付费订阅 |
 | The Hindu | ❌ | 订阅（Piano/TinyPass） |
 | Times of India | ⚠️ | 需注册/登录 |
-| Hindustan Times | ⚠️ | 可访问，但只有 WebP 整版图，需新增 WebP 解码依赖 |
-| Dawn（巴基斯坦） | ⚠️ | 免费，但整版图仅 660×934，画质太低 |
+| Dawn（巴基斯坦） | ⚠️ | 整版图仅 660×934，且有 Cloudflare |
+| Express Tribune | ❌ | Cloudflare 拦截 |
 | Manila Bulletin | ❌ | Cloudflare 拦截 |
 | 星岛日报（加拿大） | ❌ | Cloudflare 拦截 |
 | 自由时报 | ❌ | epaper.ltn.com.tw 无法连接 |
 | PressReader（China Daily 等） | ❌ | 聚合平台需订阅 |
+| Business Standard | ❌ | 电子报需 SSO 登录/订阅 |
+| Deccan Herald | ❌ | 纯前端壳，无公开接口 |
+| The News（巴基斯坦） | ❌ | 电子报页由 JS/登录加载 |
+| Bangkok Post、Jakarta Post、Philippine Daily Inquirer、Straits Times、NZ Herald、Korea Herald | ❌ | 无法连接或需订阅 |
+| Taipei Times | ❌ | 未找到整版电子报入口 |
 
 ## yikeaigc 候选目录对照
 
-该目录共 39 种候选，已全部探测：34 种已接入；1 种受限（新疆日报清晰度低）；4 种不可用（中国经济时报、文汇报、浙江日报、重庆日报）。具体原因见上表。
+该目录共 39 种候选，已全部探测：35 种已接入；4 种不可用（中国经济时报、文汇报、浙江日报、重庆日报）。具体原因见上表。
 
 ## 说明
 
