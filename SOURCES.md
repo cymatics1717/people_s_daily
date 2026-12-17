@@ -8,7 +8,7 @@
 
 网络策略：默认不使用代理（忽略 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）；需要代理时显式传 `--proxy`（本机测试用 `http://127.0.0.1:13080`）。国内站点始终直连。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`。
 
-## 已支持（70 个来源）
+## 已支持（85 个来源）
 
 | 报刊 | 来源平台 | 获取方式 | 输出 |
 | --- | --- | --- | --- |
@@ -59,6 +59,17 @@
 | 上海证券报 | paper.cnstock.com | 每版一个 PDF | 直接合并 |
 | 新民晚报 | paper.xinmin.cn | 每版一个 PDF | 直接合并 |
 | 工人日报 | www.workercn.cn/papers/grrb | 每版一个 PDF | 直接合并 |
+| 青岛晚报、青岛早报 | epaper.qingdaonews.com | 每版一个 PDF | 直接合并 |
+| 南国都市报 | szb.ngdsb.cn | 每版一个 PDF | 直接合并 |
+| 西海都市报 | epaper.tibet3.com/xhdsb | 每版一个 PDF | 直接合并 |
+| 新消息报、宁夏法治报 | szb.nxrb.cn | 每版一个 PDF | 直接合并 |
+| 安徽法治报 | szb.ahnews.com.cn/fzb | 每版一个 PDF | 直接合并 |
+| 江淮时报 | szb.ahnews.com.cn/jhsb | 每版一个 PDF | 直接合并 |
+| 安徽商报 | ahsbszb.ahnews.com.cn | 整版图片（2835×4252） | 合并加书签 |
+| 江西日报 | epaper.jxxw.com.cn | 每版一个 PDF（HTTPS 证书无效，仅该来源关闭证书校验） | 直接合并 |
+| 湖南日报 | epaper.voc.com.cn | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
+| 西藏日报、西藏商报、西藏法制报 | e.xzxw.com | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
+| 广西日报 | ssw.gxrb.com.cn | 每版一个 PDF（按版面 code 递增探测） | 直接合并 |
 
 图片版均为原图无损嵌入（JPEG `DCTDecode`；PNG `FlateDecode` + PNG predictor；WebP 解码后 `FlateDecode`），不重新编码。
 
@@ -69,15 +80,11 @@
 | 报刊 | 地址 | 状态 | 原因 |
 | --- | --- | --- | --- |
 | 浙江日报 | zjrb.zjol.com.cn | ❌ | 版面只提供 300×432 缩略图 |
-| 湖南日报 | epaper.voc.com.cn | ❌ | 版面只提供 350×550 缩略图（`_brief.jpg`） |
 | 重庆日报 | epaper.cqrb.cn | ❌ | 版面图仅 417×600，无 PDF |
 | 新疆日报 | xjrb.ts.cn | ⚠️ | 版面图 960×1364，清晰度一般；未找到 PDF |
-| 广西日报 | gxrb.gxnews.com.cn | ⚠️ | 首页可达，今日版面 `node_4121.htm` 返回 404，入口不稳定 |
 | 重庆晨报 | epaper.cqcb.com | ⚠️ | 整版图仅 967×1507，画质偏低 |
-| 江西日报 | epaper.jxxw.com.cn | ⚠️ | 数字报可达且为每版 PDF，但 HTTPS 证书无效（curl 需 `-k`），未接入 |
 | 文汇报 | wenhui.whb.cn / dzb.whb.cn | ❌ | 官网可达；其链接的数字报 dzb.whb.cn 无法连接 |
 | 中国经济时报 | cet.com.cn | ❌ | `epaper.cet.com.cn` 无法连接，官网无数字报入口 |
-| 西藏日报 | xzrb.xzxw.com | ❌ | 500 Internal Server Error |
 | 中国日报（国内版） | epaper.chinadaily.com.cn | ❌ | 只有免费 HTML 文章；版面 PDF 属订阅制且域名 502 |
 | 财新周刊 / 财新网 | weekly.caixin.com / caixin.com | ❌ | 订阅制（财新通）；`epaper.caixin.com` 无法访问 |
 | 环球时报 | paper.huanqiu.com / epaper.globaltimes.cn | ❌ | 数字报已改订阅付费；旧免费版面 404 |
@@ -105,7 +112,7 @@
 
 ## yikeaigc 候选目录对照
 
-该目录共 39 种候选，已全部探测：30 种已接入；3 种受限（江西日报证书无效、广西日报入口不稳、新疆日报清晰度低）；6 种不可用（中国经济时报、文汇报、浙江日报、湖南日报、重庆日报、西藏日报）。具体原因见上表。
+该目录共 39 种候选，已全部探测：34 种已接入；1 种受限（新疆日报清晰度低）；4 种不可用（中国经济时报、文汇报、浙江日报、重庆日报）。具体原因见上表。
 
 ## 说明
 
