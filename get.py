@@ -1034,7 +1034,7 @@ async def listedEditionPages(session, url):
     pages = []
     pending_title = None
     seen = set()
-    for anchor in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)(?=<a\b|</a>|\Z)', html, re.S):
+    for anchor in re.finditer(r'<a\b[^>]*?href="?([^"\s>]+)"?[^>]*>(.*?)(?=<a\b|</a>|\Z)', html, re.S):
         href = anchor.group(1)
         text = " ".join(re.sub(r"<[^>]+>", "", anchor.group(2)).split())
         title_match = re.match(r"第?\s*([A-Za-z]*\d+)\s*版[：:]\s*(.*)", text)
@@ -1338,9 +1338,9 @@ async def sichuanPages(session, d):
     return pages or None
 
 
-async def yunnanPages(session, d):
+async def yunnanPages(session, d, origin="https://yndaily.yunnan.cn"):
     stamp = f"{d.year:04}{d.month:02}{d.day:02}"
-    base = f"https://yndaily.yunnan.cn/html/{d.year:04}/{stamp}/"
+    base = f"{origin}/html/{d.year:04}/{stamp}/"
     first = f"{base}{stamp}_001/{stamp}_001.html"
     async with session.get(first) as resp:
         if resp.status == 404:
@@ -1394,6 +1394,13 @@ async def downloadSichuanDaily(d):
 
 async def downloadYunnanDaily(d):
     await downloadImageEdition(d, "云南日报", "ynrb", yunnanPages)
+
+
+async def downloadChunchengEvening(d):
+    await downloadImageEdition(
+        d, "春城晚报", "ccwb",
+        lambda session, day: yunnanPages(session, day, "http://ccwb.yunnan.cn"),
+    )
 
 
 async def downloadCcmedaily(d):
@@ -1619,6 +1626,10 @@ LISTED_EDITIONS = (
     ("qdwb", "青岛晚报", "qdwb", "https://epaper.qingdaonews.com/qdwb/html/{ym}/{day}/node_1.htm?v=1"),
     ("qdzb", "青岛早报", "qdzb", "https://epaper.qingdaonews.com/qdzb/html/{ym}/{day}/node_1.htm?v=1"),
     ("ngdsb", "南国都市报", "ngdsb", "https://szb.ngdsb.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("cjrb", "长江日报", "cjrb", "http://cjrb.cjn.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("zzrb", "郑州日报", "zzrb", "http://zzrb.zynews.cn/html/{ym}/{day}/node_3.htm"),
+    ("whwb", "武汉晚报", "whwb", "https://whwb.cjn.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("fsrb", "佛山日报", "fsrb", "http://epaper.fsonline.com.cn/fsrb/html/{ym}/{day}/node_1.htm?v=1"),
 )
 
 # 版面页逐版列出资源：code、名称、前缀、地址模板、资源正则、解析选项
@@ -1674,6 +1685,26 @@ NODE_EDITIONS = (
      r'href="([^"]+\.pdf)"', {}),
     ("xzfzb", "西藏法制报", "xzfzb", "https://e.xzxw.com/fzb/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
+    ("njrb", "南京日报", "njrb", "http://njrb.njdaily.cn/html/{ym}/{day}/node_1.htm?v=1",
+     r'href="([^"]+\.pdf)"', {}),
+    ("lswb", "辽沈晚报", "lswb", "https://epaper.lnd.com.cn/lswbepaper/pc/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("cwb", "大连晚报", "cwb", "https://epaper.lnd.com.cn/cwbpaper/pc/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("lnfzb", "辽宁法治报", "lnfzb", "https://epaper.lnd.com.cn/lnfzbpaper/pc/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("szwb", "深圳晚报", "szwb", "http://wb.sznews.com/PC/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("szsb", "深圳商报", "szsb", "http://szsb.sznews.com/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("sztqb", "深圳特区报", "sztqb", "http://sztqb.sznews.com/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("sjzrb", "石家庄日报", "sjzrb", "http://sjzrb.sjzdaily.com.cn/sjzrbpaper/pc/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("nnwb", "南宁晚报", "nnwb", "http://nnwb.nnnews.net/pc/column/{stamp}/col1.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("sanqin", "三秦都市报", "sanqin", "https://epaper.sanqin.com/html/{stamp}/node_A01.html",
+     r'src="([^"]+/pc/pic/[^"]+\.jpg)"', {"images": True, "single_page": True, "skip_suffixes": ("_l.jpg", "_m.jpg", "_s.jpg")}),
 )
 
 
@@ -1963,6 +1994,7 @@ SOURCES = (
         ("grrb", "工人日报", lambda d, o: downloadWorkerDaily(d)),
         ("jxrb", "江西日报", lambda d, o: downloadJiangxiDaily(d)),
         ("gxrb", "广西日报", lambda d, o: downloadGuangxiDaily(d)),
+        ("ccwb", "春城晚报", lambda d, o: downloadChunchengEvening(d)),
     ]
 )
 

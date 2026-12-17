@@ -46,7 +46,7 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 const DOMESTIC_SOURCES: &[&str] = &[
     "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
     "tjrb", "jwb", "nmgrb", "harb", "hnrb", "ahrb", "gzrb", "hbrb", "jlrb", "nxrb", "qhrb", "gsrb", "sxrb", "sxrb_sn",
-    "nfrb", "hbrb_hb", "btrb", "gzdaily", "fjrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "xzsb", "xzfzb",
+    "nfrb", "hbrb_hb", "btrb", "gzdaily", "fjrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "xzsb", "xzfzb", "cjrb", "zzrb", "njrb", "lswb", "cwb", "lnfzb", "szwb", "szsb", "whwb", "fsrb", "sztqb", "sjzrb", "nnwb", "sanqin", "ccwb",
 ];
 
 // HTTPS 证书无效、但内容可用的来源（仅这些来源关闭证书校验）。
@@ -1997,6 +1997,66 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
+        code: "njrb", name: "南京日报", prefix: "njrb",
+        template: "http://njrb.njdaily.cn/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "lswb", name: "辽沈晚报", prefix: "lswb",
+        template: "https://epaper.lnd.com.cn/lswbepaper/pc/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "cwb", name: "大连晚报", prefix: "cwb",
+        template: "https://epaper.lnd.com.cn/cwbpaper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "lnfzb", name: "辽宁法治报", prefix: "lnfzb",
+        template: "https://epaper.lnd.com.cn/lnfzbpaper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "szwb", name: "深圳晚报", prefix: "szwb",
+        template: "http://wb.sznews.com/PC/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "szsb", name: "深圳商报", prefix: "szsb",
+        template: "http://szsb.sznews.com/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "sztqb", name: "深圳特区报", prefix: "sztqb",
+        template: "http://sztqb.sznews.com/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "sjzrb", name: "石家庄日报", prefix: "sjzrb",
+        template: "http://sjzrb.sjzdaily.com.cn/sjzrbpaper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "nnwb", name: "南宁晚报", prefix: "nnwb",
+        template: "http://nnwb.nnnews.net/pc/column/{stamp}/col1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "sanqin", name: "三秦都市报", prefix: "sanqin",
+        template: "https://epaper.sanqin.com/html/{stamp}/node_A01.html",
+        resource: EditionResource::Image, marker: Some("/pc/pic/"),
+        strip_suffixes: &[], skip_suffixes: &["_l.jpg", "_m.jpg", "_s.jpg"], sort_nodes: true, single_page: true,
+    },
+    NodePaper {
         code: "zglyb", name: "中国旅游报", prefix: "zglyb",
         template: "https://www.ctnews.com.cn/paper/{stamp}/node_01.html",
         resource: EditionResource::Pdf, marker: None,
@@ -2026,6 +2086,10 @@ const LISTED_PAPERS: &[(&str, &str, &str)] = &[
     ("qdzb", "青岛早报", "https://epaper.qingdaonews.com/qdzb/html/{ym}/{day}/node_1.htm?v=1"),
     ("ngdsb", "南国都市报", "https://szb.ngdsb.cn/html/{ym}/{day}/node_1.htm?v=1"),
     ("jxrb", "江西日报", "https://epaper.jxxw.com.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("cjrb", "长江日报", "http://cjrb.cjn.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("zzrb", "郑州日报", "http://zzrb.zynews.cn/html/{ym}/{day}/node_3.htm"),
+    ("whwb", "武汉晚报", "https://whwb.cjn.cn/html/{ym}/{day}/node_1.htm?v=1"),
+    ("fsrb", "佛山日报", "http://epaper.fsonline.com.cn/fsrb/html/{ym}/{day}/node_1.htm?v=1"),
 ];
 
 const ISSUE_PAPERS: &[(&str, &str, &str, &str, EditionResource)] = &[
@@ -2566,8 +2630,16 @@ async fn download_and_merge_sichuan(client: &Client, date: NaiveDate) -> Result<
 }
 
 async fn yunnan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    yunnan_pages_for(client, date, "https://yndaily.yunnan.cn").await
+}
+
+async fn yunnan_pages_for(
+    client: &Client,
+    date: NaiveDate,
+    origin: &str,
+) -> Result<Option<Vec<PdfLink>>> {
     let stamp = date.format("%Y%m%d").to_string();
-    let base = format!("https://yndaily.yunnan.cn/html/{}/{stamp}/", date.format("%Y"));
+    let base = format!("{origin}/html/{}/{stamp}/", date.format("%Y"));
     let first = format!("{base}{stamp}_001/{stamp}_001.html");
     let Some(html) = fetch_html(client, &first).await? else {
         return Ok(None);
@@ -2626,6 +2698,13 @@ async fn yunnan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<Pdf
 
 async fn download_and_merge_yunnan(client: &Client, date: NaiveDate) -> Result<()> {
     download_and_merge_image(client, date, "云南日报", "ynrb", |day| yunnan_pages(client, day)).await
+}
+
+async fn download_and_merge_chuncheng(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_image(client, date, "春城晚报", "ccwb", |day| {
+        yunnan_pages_for(client, day, "http://ccwb.yunnan.cn")
+    })
+    .await
 }
 
 async fn ccmedaily_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
@@ -3499,6 +3578,7 @@ fn source_menu() -> Vec<(String, String)> {
         ("xmwb", "新民晚报"),
         ("grrb", "工人日报"),
         ("gxrb", "广西日报"),
+        ("ccwb", "春城晚报"),
     ] {
         sources.push((code.to_owned(), name.to_owned()));
     }
@@ -3765,6 +3845,7 @@ async fn run() -> Result<()> {
             "scrb" => download_and_merge_sichuan(&client, date).await,
             "ynrb" => download_and_merge_yunnan(&client, date).await,
             "zgwhb" => download_and_merge_ccmedaily(&client, date).await,
+            "ccwb" => download_and_merge_chuncheng(&client, date).await,
             "hxdsb" => {
                 download_and_merge_pdf(&client, date, "华西都市报", |day| hxdsb_pages(&client, day))
                     .await

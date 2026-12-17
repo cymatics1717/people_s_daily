@@ -8,7 +8,7 @@
 
 网络策略：默认不使用代理（忽略 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）；需要代理时显式传 `--proxy`（本机测试用 `http://127.0.0.1:13080`）。国内站点始终直连。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`。
 
-## 已支持（85 个来源）
+## 已支持（94 个来源）
 
 | 报刊 | 来源平台 | 获取方式 | 输出 |
 | --- | --- | --- | --- |
@@ -69,6 +69,12 @@
 | 江西日报 | epaper.jxxw.com.cn | 每版一个 PDF（HTTPS 证书无效，仅该来源关闭证书校验） | 直接合并 |
 | 湖南日报 | epaper.voc.com.cn | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
 | 西藏日报、西藏商报、西藏法制报 | e.xzxw.com | 每版一个 PDF，二级书签为文章标题 | 直接合并 |
+| 长江日报 | cjrb.cjn.cn | 每版一个 PDF | 直接合并 |
+| 郑州日报 | zzrb.zynews.cn | 每版一个 PDF | 直接合并 |
+| 南京日报 | njrb.njdaily.cn | 每版一个 PDF | 直接合并 |
+| 辽沈晚报、大连晚报、辽宁法治报 | epaper.lnd.com.cn | 每版一个 PDF | 直接合并 |
+| 深圳晚报、深圳商报 | sznews.com | 每版一个 PDF | 直接合并 |
+| 武汉晚报 | whwb.cjn.cn | 每版一个 PDF | 直接合并 |
 | 广西日报 | ssw.gxrb.com.cn | 每版一个 PDF（按版面 code 递增探测） | 直接合并 |
 
 图片版均为原图无损嵌入（JPEG `DCTDecode`；PNG `FlateDecode` + PNG predictor；WebP 解码后 `FlateDecode`），不重新编码。
