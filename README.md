@@ -1,6 +1,6 @@
 # 人民日报 PDF 下载与合并
 
-本项目按指定日期抓取《人民日报》《人民日报海外版》《中国日报香港版》（China Daily HK）、《中国日报全球版周刊》、《解放日报》《光明日报》《中华读书报》《文摘报》《中国青年报》《经济日报》《青岛日报》《黑龙江日报》《解放军报》《新京报》《北京日报》《科技日报》、伟博线上看报的《中国日报美国版》《台湾时报》《新新闻》，以及《世界日报》的 10 个地区版和《世界周刊》3 个版本，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
+本项目按指定日期抓取《人民日报》《人民日报海外版》《中国日报香港版》（China Daily HK）、《中国日报全球版周刊》、《解放日报》《光明日报》《中华读书报》《文摘报》《中国青年报》《经济日报》《青岛日报》《黑龙江日报》《解放军报》《新京报》《北京日报》《北京晚报》《北京城市副中心报》《北京商报》《北京青年报》《科技日报》、伟博线上看报的《中国日报美国版》《台湾时报》《新新闻》，以及《世界日报》的 10 个地区版和《世界周刊》3 个版本，分别合并为带树形书签的 PDF；未指定日期时使用本地当天。提供 Python 和 Rust 两种实现；两者会写入相同的下载目录和输出文件名，请勿同时运行。
 
 ## 处理流程
 
@@ -24,20 +24,13 @@ Python 合并时，若源 PDF 含有重复的 `/Ascent` 字典键，pypdf 会保
 
 某日期没有版面时接口返回空列表，程序会向前最多回退 14 天使用最近一期（与图片版相同）。加密与解密由 Python 内置实现和 Rust 的 `aes`/`cbc` crate 完成。
 
-### 科技日报（需登录）
+### 科技日报
 
-《科技日报》的电子报接口需要登录凭证，从环境变量读取，不写入代码或仓库：
+《科技日报》的电子报使用访客（`uv`）接口，无需登录：
 
-- `STDAILY_TOKEN`：请求头 `accessToken` 的值（必填）。
-- `STDAILY_COOKIE`：`Cookie` 头的值，通常是 `JSESSIONID=...`。
-
-流程：
-
-1. `POST https://epaper.stdaily.com/stdailynewspaperapi/article/period/periodTime`，请求体为 `{"code":"KJRB","periodTime":"YYYY-MM-DD","siteId":"811c18b08cf04e79be3b67d6902ee1a7"}`，返回当天 `editionList`（版面名、整版图 `editionImg` 等）。
+1. `POST https://epaper.stdaily.com/stdailynewspaperapi/uv/article/period/periodTime`，请求体为 `{"code":"KJRB","periodTime":"YYYY-MM-DD","siteId":"811c18b08cf04e79be3b67d6902ee1a7"}`，返回当天 `editionList`（版面名、整版图 `editionImg` 等）。
 2. 每版 PDF 地址是 `editionImg` 把扩展名换成 `.pdf`（站点“下载PDF”按钮的逻辑）。
-3. 对每版调用 `article/article/editionId`，收集该版所有文章标题作为二级书签。
-
-未设置凭证时该来源会明确报错，其余来源不受影响。
+3. 对每版调用 `uv/article/article/editionId`，收集该版所有文章标题作为二级书签。
 
 ### 图片版电子报
 
@@ -72,7 +65,6 @@ cargo run --release -- --source cla,wj-ny 20261214
 
 - `--source NAME`（`-s`）：只下载指定来源，可重复或逗号分隔，`all` 表示全部；来源代码见菜单。
 - `--proxy URL`：指定 HTTP 代理，如 `http://127.0.0.1:7890`；不指定时使用 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量（Python 端通过 aiohttp 的 `trust_env` 读取，Rust 端由 reqwest 默认读取）。
-- 科技日报需要登录凭证：`STDAILY_TOKEN`（必填）和 `STDAILY_COOKIE`（如 `JSESSIONID=...`），从已登录的电子报页面获取；不设置时该来源会报错，其余来源不受影响。
 
 ## Python
 
@@ -100,7 +92,7 @@ cargo run --release -- 2026-12-14
 ## 输出
 
 - 单版 PDF 下载到当前工作目录下的 `YYYYMMDD/downloads/`。
-- 合并文件写到当前工作目录下的 `YYYYMMDD/`，例如 `人民日报-YYYYMMDD.pdf`、`人民日报-海外版-YYYYMMDD.pdf`、`ChinaDailyHK-YYYYMMDD.pdf`、`ChinaDailyGlobalWeekly-YYYYMMDD.pdf`、`解放日报-YYYYMMDD.pdf`、`光明日报-YYYYMMDD.pdf`、`中华读书报-YYYYMMDD.pdf`、`文摘报-YYYYMMDD.pdf`、`中国青年报-YYYYMMDD.pdf`、`经济日报-YYYYMMDD.pdf`、`青岛日报-YYYYMMDD.pdf`、`黑龙江日报-YYYYMMDD.pdf`、`解放军报-YYYYMMDD.pdf`、`新京报-YYYYMMDD.pdf`、`北京日报-YYYYMMDD.pdf`、`科技日报-YYYYMMDD.pdf`、`世界日报-{CODE}-YYYYMMDD.pdf`、`世界周刊-{CODE}-YYYYMMDD.pdf`、`中国日报美国版-YYYYMMDD.pdf`、`台湾时报-YYYYMMDD.pdf`、`新新闻-YYYYMMDD.pdf`。
+- 合并文件写到当前工作目录下的 `YYYYMMDD/`，例如 `人民日报-YYYYMMDD.pdf`、`人民日报-海外版-YYYYMMDD.pdf`、`ChinaDailyHK-YYYYMMDD.pdf`、`ChinaDailyGlobalWeekly-YYYYMMDD.pdf`、`解放日报-YYYYMMDD.pdf`、`光明日报-YYYYMMDD.pdf`、`中华读书报-YYYYMMDD.pdf`、`文摘报-YYYYMMDD.pdf`、`中国青年报-YYYYMMDD.pdf`、`经济日报-YYYYMMDD.pdf`、`青岛日报-YYYYMMDD.pdf`、`黑龙江日报-YYYYMMDD.pdf`、`解放军报-YYYYMMDD.pdf`、`新京报-YYYYMMDD.pdf`、`北京日报-YYYYMMDD.pdf`、`北京晚报-YYYYMMDD.pdf`、`北京城市副中心报-YYYYMMDD.pdf`、`北京商报-YYYYMMDD.pdf`、`北京青年报-YYYYMMDD.pdf`、`科技日报-YYYYMMDD.pdf`、`世界日报-{CODE}-YYYYMMDD.pdf`、`世界周刊-{CODE}-YYYYMMDD.pdf`、`中国日报美国版-YYYYMMDD.pdf`、`台湾时报-YYYYMMDD.pdf`、`新新闻-YYYYMMDD.pdf`。
 - `cargo test` 运行 Rust 单元测试。
 
 ## PDF 对比结果（2026-12-14）

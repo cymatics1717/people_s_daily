@@ -8,7 +8,7 @@
 
 网络策略：国内站点直连（运行时临时移除代理环境变量）；国外站点使用 `--proxy` 或 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量（本机测试用 `http://127.0.0.1:13080`）。下载并发数等于处理器个数，失败的下载会重试最多 3 次并校验 `Content-Length`。
 
-## 已支持（27 个来源）
+## 已支持（36 个来源）
 
 | 报刊 | 来源平台 | 获取方式 | 输出 |
 | --- | --- | --- | --- |
@@ -22,7 +22,8 @@
 | 黑龙江日报 | epaper.hljnews.cn | ✅ 每版一个 PDF | 直接合并 |
 | 解放军报 | www.81.cn `_szb/jfjb/YYYY/MM/DD/index.json` | ✅ 每版一个 PDF，二级书签为文章标题 | 直接合并 |
 | 新京报 | epaper.bjnews.com.cn `/html/YYYY/YYYYMMDD/data.json` | ✅ 整版图片（2600×3678），二级书签为文章标题 | 合并加书签 |
-| 北京日报 | www.bjd.com.cn/bjrb/dzb（移动版） | ✅ 整版图片（1200×1674），二级书签为文章标题 | 合并加书签 |
+| 科技日报 | epaper.stdaily.com（访客 `uv/` 接口） | ✅ 每版一个 PDF，二级书签为文章标题 | 直接合并 |
+| 北京日报、北京晚报、北京城市副中心报、北京商报、北京青年报 | www.bjd.com.cn / bjrbdzb.bjd.com.cn / bjsbdzb.bjd.com.cn / bqbdzb.bjd.com.cn | ✅ 整版图片（如 1200×1800），二级书签为文章标题 | 合并加书签 |
 | 中国日报美国版、台湾时报、新新闻 | 伟博线上看报 epaper.chinesedaily.com | ✅ 整版图片 | 合并加书签 |
 | 世界日报 SF/LA/NY/NJ/DC/BO/AT/CH/TX/SE | ep.worldjournal.com | ✅ 整版图片 | 合并加书签 |
 | 世界周刊 NW/LW/SW | ep.worldjournal.com | ✅ 整版图片 | 合并加书签 |
@@ -36,6 +37,7 @@
 | 报刊 | 地址 | 状态 | 原因 |
 | --- | --- | --- | --- |
 | 中国日报（国内版） | epaper.chinadaily.com.cn | ❌ | 只有免费 HTML 文章；版面 PDF 在 newspress.chinadaily.net.cn，属订阅制，且该域名 502 |
+| 财新周刊 / 财新网 | weekly.caixin.com / caixin.com | ❌ | 订阅制（财新通）；`epaper.caixin.com` 无法访问；`download.caixin.com/upload/cbw.pdf` 只是 1 页宣传单，不是整期 |
 | 环球时报 | paper.huanqiu.com / epaper.globaltimes.cn | ❌ | 数字报已改订阅付费；旧免费版面 404 |
 | 中国教育报 | paper.jyb.cn | ❌ | 登录守卫页，2026-01-11 起仅前四版免费 |
 | 工人日报 | paper.workercn.cn | ❌ | 连接失败（502 / TLS 错误） |
@@ -46,7 +48,8 @@
 | 新民晚报 | xmwb.xinmin.cn | ❌ | 502 |
 | 扬子晚报 | epaper.yzwb.net | ❌ | 首页 200，版面页 500 |
 | 北京日报（旧记录） | www.bjd.com.cn/bjrb/dzb | ✅ | 已接入：移动版索引中的整版 JPG（`news-bjrb-...-300.jpg`）可下载；同名 PDF 链接返回 404 |
-| 科技日报 | epaper.stdaily.com | ✅ | 已接入；需设置 `STDAILY_TOKEN` 和 `STDAILY_COOKIE`（登录凭证）。版面 PDF 地址 = 整版图地址把扩展名换成 `.pdf` |
+| 冬奥会会刊、冬残奥会会刊 | 北京日报网电子报目录 | ❌ | 当前电子报索引（epaper.shtml）未列出，未找到可下载地址（2022 年出版物） |
+| 科技日报 | epaper.stdaily.com | ✅ | 已接入，无需登录（访客 `uv/` 接口）。版面 PDF 地址 = 整版图地址把扩展名换成 `.pdf` |
 | 天津日报、今晚报、湖南日报、广州日报、四川日报、辽宁日报、重庆晨报 | 各官网 | ⚠️ | 站点可达，电子版结构各异，尚未逐个接入 |
 | 河南日报/大河报、潇湘晨报、成都商报、湖北日报、安徽日报、河北日报、宁夏日报、新疆日报、海南日报、大众日报、新华日报、济南时报、上海证券报、中国证券报、检察日报、农民日报、健康报、中国科学报 | 各电子报地址 | ❌ | 连接失败（502） |
 | 证券时报 | epaper.stcn.com | ❌ | 405 |

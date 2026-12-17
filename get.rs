@@ -44,7 +44,7 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 ];
 // 国内站点直连，不使用代理。
 const DOMESTIC_SOURCES: &[&str] = &[
-    "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
+    "rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
 ];
 
 type Aes128CbcEnc = cbc::Encryptor<Aes128>;
@@ -1847,10 +1847,23 @@ async fn download_and_merge_bjnews(client: &Client, date: NaiveDate) -> Result<(
     download_and_merge_images(client, links, &output_dir, output_name, "bjn", None).await
 }
 
-async fn bjd_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+const BJD_PAPERS: &[(&str, &str, &str)] = &[
+    ("bjrb", "北京日报", "www.bjd.com.cn"),
+    ("bjwb", "北京晚报", "bjrbdzb.bjd.com.cn"),
+    ("fzxb", "北京城市副中心报", "bjrbdzb.bjd.com.cn"),
+    ("bjsb", "北京商报", "bjsbdzb.bjd.com.cn"),
+    ("bjqn", "北京青年报", "bqbdzb.bjd.com.cn"),
+];
+
+async fn bjd_pages(
+    client: &Client,
+    date: NaiveDate,
+    paper_code: &str,
+    host: &str,
+) -> Result<Option<Vec<PdfLink>>> {
     let stamp = date.format("%Y%m%d").to_string();
     let page_url = format!(
-        "https://www.bjd.com.cn/bjrb/mobile/{}/{stamp}/{stamp}_m.html",
+        "https://{host}/{paper_code}/mobile/{}/{stamp}/{stamp}_m.html",
         date.format("%Y")
     );
     let response = client
@@ -1905,7 +1918,7 @@ async fn bjd_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLin
     let images: Vec<&str> = document
         .select(&image_selector)
         .filter_map(|element| element.value().attr("src"))
-        .filter(|src| src.contains("news-bjrb") && src.ends_with(".jpg"))
+        .filter(|src| src.contains("/news-") && src.ends_with(".jpg"))
         .collect();
 
     let mut links = Vec::new();
@@ -1932,13 +1945,22 @@ async fn bjd_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLin
     Ok(if links.is_empty() { None } else { Some(links) })
 }
 
-async fn download_and_merge_bjd(client: &Client, date: NaiveDate) -> Result<()> {
-    println!("Fetching 北京日报 pages for {}", date.format("%Y-%m-%d"));
-    let (day, links) = recent_links("北京日报", date, |day| bjd_pages(client, day)).await?;
+async fn download_and_merge_bjd(
+    client: &Client,
+    date: NaiveDate,
+    paper_code: &str,
+    paper_name: &str,
+    host: &str,
+) -> Result<()> {
+    println!("Fetching {paper_name} pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links(paper_name, date, |day| {
+        bjd_pages(client, day, paper_code, host)
+    })
+    .await?;
     let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
     fs::create_dir_all(&output_dir).await?;
-    let output_name = format!("北京日报-{}.pdf", day.format("%Y%m%d"));
-    download_and_merge_images(client, links, &output_dir, output_name, "bjd", None).await
+    let output_name = format!("{paper_name}-{}.pdf", day.format("%Y%m%d"));
+    download_and_merge_images(client, links, &output_dir, output_name, paper_code, None).await
 }
 
 const STDAILY_API: &str = "https://epaper.stdaily.com/stdailynewspaperapi";
@@ -1959,11 +1981,8 @@ fn strip_html_tags(text: &str) -> String {
 }
 
 async fn stdaily_request(client: &Client, path: &str, body: Value) -> Result<Value> {
-    let token = std::env::var("STDAILY_TOKEN")
-        .context("科技日报需要登录：请设置 STDAILY_TOKEN（及 STDAILY_COOKIE）")?;
-    let mut request = client
-        .post(format!("{STDAILY_API}/{path}"))
-        .header("accessToken", token)
+    let request = client
+        .post(format!("{STDAILY_API}/uv/{path}"))
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .header("x-requested-with", "XMLHttpRequest")
         .header(reqwest::header::ORIGIN, "https://epaper.stdaily.com")
@@ -1972,9 +1991,6 @@ async fn stdaily_request(client: &Client, path: &str, body: Value) -> Result<Val
             "https://epaper.stdaily.com/statics/technology-site/index.html",
         )
         .body(body.to_string());
-    if let Ok(cookie) = std::env::var("STDAILY_COOKIE") {
-        request = request.header(reqwest::header::COOKIE, cookie);
-    }
     let response = request
         .send()
         .await
@@ -2145,7 +2161,9 @@ fn source_menu() -> Vec<(String, String)> {
     sources.push(("hljrb".to_owned(), "黑龙江日报".to_owned()));
     sources.push(("jfjb".to_owned(), "解放军报".to_owned()));
     sources.push(("bjnews".to_owned(), "新京报".to_owned()));
-    sources.push(("bjrb".to_owned(), "北京日报".to_owned()));
+    for (code, name, _) in BJD_PAPERS {
+        sources.push(((*code).to_owned(), (*name).to_owned()));
+    }
     sources.push(("kjrb".to_owned(), "科技日报".to_owned()));
     for (code, name, _) in IMAGE_PAPERS {
         sources.push(((*code).to_owned(), (*name).to_owned()));
@@ -2339,7 +2357,6 @@ async fn run() -> Result<()> {
             "jjrb" => download_and_merge_jingji(&client, date).await,
             "jfjb" => download_and_merge_jfjb(&client, date).await,
             "bjnews" => download_and_merge_bjnews(&client, date).await,
-            "bjrb" => download_and_merge_bjd(&client, date).await,
             "kjrb" => download_and_merge_stdaily(&client, date).await,
             "qdrb" => {
                 download_and_merge_listed(&client, date, "青岛日报", |day| {
@@ -2364,7 +2381,11 @@ async fn run() -> Result<()> {
                 .await
             }
             other => {
-                if let Some((_, pub_code, paper_name, output_prefix)) = CHINA_DAILY_PUBLICATIONS
+                if let Some((paper_code, paper_name, host)) =
+                    BJD_PAPERS.iter().find(|(code, _, _)| *code == other)
+                {
+                    download_and_merge_bjd(&client, date, paper_code, paper_name, host).await
+                } else if let Some((_, pub_code, paper_name, output_prefix)) = CHINA_DAILY_PUBLICATIONS
                     .iter()
                     .find(|(source_id, _, _, _)| *source_id == other)
                 {

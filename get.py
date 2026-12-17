@@ -1119,9 +1119,18 @@ async def downloadBjnews(d):
     files = await downloadImagePages(pages, day_dir, "bjn")
     await mergeFiles(os.path.join(day_dir, _editionPdf("新京报", day)), files)
 
-async def bjdPages(session, d):
+BJD_PAPERS = [
+    ("bjrb", "北京日报", "www.bjd.com.cn"),
+    ("bjwb", "北京晚报", "bjrbdzb.bjd.com.cn"),
+    ("fzxb", "北京城市副中心报", "bjrbdzb.bjd.com.cn"),
+    ("bjsb", "北京商报", "bjsbdzb.bjd.com.cn"),
+    ("bjqn", "北京青年报", "bqbdzb.bjd.com.cn"),
+]
+
+
+async def bjdPages(session, d, paper_code, host):
     stamp = f"{d.year:04}{d.month:02}{d.day:02}"
-    page_url = f"https://www.bjd.com.cn/bjrb/mobile/{d.year:04}/{stamp}/{stamp}_m.html"
+    page_url = f"https://{host}/{paper_code}/mobile/{d.year:04}/{stamp}/{stamp}_m.html"
     async with session.get(page_url) as resp:
         if resp.status == 404:
             return None
@@ -1150,33 +1159,28 @@ async def bjdPages(session, d):
     return pages or None
 
 
-async def downloadBjd(d):
+async def downloadBjd(d, paper_code, paper_name, host):
     async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
-        day, pages = await _recentPages("北京日报", lambda day: bjdPages(session, day), d)
+        day, pages = await _recentPages(
+            paper_name, lambda day: bjdPages(session, day, paper_code, host), d
+        )
     day_dir = _dateDir(day)
     os.makedirs(day_dir, exist_ok=True)
-    files = await downloadImagePages(pages, day_dir, "bjd")
-    await mergeFiles(os.path.join(day_dir, _editionPdf("北京日报", day)), files)
+    files = await downloadImagePages(pages, day_dir, paper_code)
+    await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
 
 STDAILY_API = "https://epaper.stdaily.com/stdailynewspaperapi"
 STDAILY_SITE_ID = "811c18b08cf04e79be3b67d6902ee1a7"
 
 
 async def stdailyRequest(session, path, body):
-    token = os.environ.get("STDAILY_TOKEN")
-    if not token:
-        raise RuntimeError("科技日报需要登录：请设置 STDAILY_TOKEN（及 STDAILY_COOKIE）")
     headers = {
-        "accessToken": token,
         "Content-Type": "application/json",
         "x-requested-with": "XMLHttpRequest",
         "Origin": "https://epaper.stdaily.com",
         "Referer": "https://epaper.stdaily.com/statics/technology-site/index.html",
     }
-    cookie = os.environ.get("STDAILY_COOKIE")
-    if cookie:
-        headers["Cookie"] = cookie
-    async with session.post(f"{STDAILY_API}/{path}", json=body, headers=headers) as resp:
+    async with session.post(f"{STDAILY_API}/uv/{path}", json=body, headers=headers) as resp:
         resp.raise_for_status()
         data = await resp.json(content_type=None)
     if data.get("status") != 200:
@@ -1261,8 +1265,15 @@ SOURCES = (
         ("hljrb", "黑龙江日报", lambda d, o: downloadHeilongjiangDaily(d)),
         ("jfjb", "解放军报", lambda d, o: downloadJfjb(d)),
         ("bjnews", "新京报", lambda d, o: downloadBjnews(d)),
-        ("bjrb", "北京日报", lambda d, o: downloadBjd(d)),
         ("kjrb", "科技日报", lambda d, o: downloadStdaily(d)),
+    ]
+    + [
+        (
+            code,
+            name,
+            lambda d, o, code=code, name=name, host=host: downloadBjd(d, code, name, host),
+        )
+        for code, name, host in BJD_PAPERS
     ]
     + [
         (
@@ -1352,7 +1363,7 @@ def selectSources(requested):
 
 
 PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
-DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "kjrb", "gmrb", "zhdsb", "wzb", "zqb"}
+DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb"}
 
 
 async def main():
