@@ -7,5 +7,5 @@ venv/
 /downloads/
 /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/
 /*.pdf
-INVENTORY.md
+INVENTORY*.md
 METHODS.md
