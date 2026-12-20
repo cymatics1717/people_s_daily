@@ -60,7 +60,7 @@ const DOMESTIC_SOURCES: &[&str] = &[
     "tjrb", "jwb", "nmgrb", "bfxb", "hhhtrb", "harb", "harb_ha", "hnrb", "ahrb", "gzrb", "gyrb_gy", "gywb", "hbrb", "jlrb", "nxrb", "qhrb", "gsrb", "sxrb", "sxrb_sn", "xarb", "xawb", "csjjdb", "xdbjb",
     "nfrb", "nd", "hbrb_hb", "ctdsb", "ncxb", "xyrb", "sxrb_3", "sxsb", "esrb", "hgrb", "jzrb_hb", "hsrb_hs", "dcwb", "yicai", "btrb", "gzdaily", "nfgb", "zgshkx", "fjrb", "hxdsb_fj", "fjwsb", "jjjjb", "hssb", "fzrb_fz", "fzwb", "hzdaily", "dskb", "mrsb", "yinchuanrb", "yinchuanwb", "hkrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "dzrb_dz", "lcrb", "lcwb", "fzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "xxcb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "xzsb", "xzfzb", "cjrb", "zzrb", "njrb", "lswb", "cwb", "lnfzb", "szwb", "szsb", "whwb", "fsrb", "sztqb", "sjzrb", "nnwb", "sanqin", "ccwb", "xzrbzw", "rmrbzw", "dhb", "hxdb", "lsrb", "nmgfzb", "hnsb", "sanyarb", "hntqb", "akrb", "sxqnb", "myrb", "scfzb", "lzrb", "zyrb", "gjdb", "fzshb", "zhdaily", "zjwb", "ncb", "mzsb", "lnb", "dyrb", "cxrb", "dtrb", "hhrb", "hywb", "czrb", "sdwb", "smrb", "ssrb", "sznews_sz", "tyrb", "tywb", "yqrb", "yqwb", "ggrb", "jrdz", "qdh", "qzrb", "qzwb", "dnzb", "qzwb_qz", "qzsb", "bjrb_bj", "snrb", "mzrb", "yyb", "zgtyb", "dfcxb", "hsrb", "lyb", "ncrb", "tzrb", "zywb", "syrb", "sywb", "dftobacco", "psrb", "jjrb_jj", "tlrb", "bsb", "zzb", "wlb", "wsb", "xhb", "yzb", "gyrb", "stcn", "zgnyb", "wyb", "cfsn", "xyshjj", "zhgnj", "hnrbncb", "jrab", "jmrb", "jmwb", "jzrb", "gsjjrb", "cena", "xxrb", "hngrrb", "mm111", "yyrb", "cjxxb", "scgrrb", "sxworker", "bzrb", "gdkjb", "jb", "xcgbb", "xjrb", "qhzwb", "dhjkb", "dhmsb", "fydaily", "lssb", "jjdb_sd", "zgjjsb", "jxrb_zj", "jnwb", "zjrb", "zjgrrb", "tarb", "xwcb_gd", "xcrb", "xzrb_sx", "wzrb", "wzwb", "wzdsb", "dtxw", "lhrb", "xfrb", "tkp", "wwp", "tkp_os", "wwp_os", "hkcd", "amrb", "exmoo", "zgdyb", "jydb", "zgxfz", "jjckb", "cnpharm", "qxb", "zgsb", "zscqb", "zgxxb", "zgsyb", "cmrnn", "rmzxb", "zgxw", "zgtssb", "zgyz", "cnfund", "zgkxb", "yxkxb", "qnb", "shxwcb", "shfzb", "dfsports", "pudong", "ybrb", "zggyb", "zgcbb", "ctax", "gjsb", "ldbs", "xsdb", "jnwb_wx", "wxrb", "lhsb", "zlnsb", "jlwb", "jssb", "tcrb", "shangyu", "rarb", "tzrb_tz", "tzwb", "ksrb", "njcb", "czrb_cz", "xdkb", "gxqb", "gaoyou", "yfdzb", "ycrb", "czwb", "yzrb", "jsgrb", "jsjyb", "wjrb", "sqrb", "jyrb", "hmrb", "dtdaily", "dyrb_dy", "csrb", "wujin", "qnzj", "zgggb", "tjb", "rmfyb", "jryh", "qntv", "bzrb_sly", "zswb", "bjmtgnews", "zghjb", "hyrb", "xbfzb", "htrb", "gjlydsb", "yxrb", "gnrb", "fzsb", "pxrb", "hzrb", "mdwb", "ncwb", "yhcb", "ytrb", "altrb", "hainingrb", "xsrb", "nbrb", "nbwb", "xdjb", "jhrb", "jrwb",
     "qjrb_cq", "hnrb_hn", "hhzb", "mnrb", "zzrb_zz", "qjrb", "szqb", "cqcb", "sxrb_2", "sxwb_2", "ycrb_yc", "lzwb", "mbrb", "lzrb_gx", "gzzrb", "trrb", "zyrb_gs", "zgcjb", "nhwb", "hfrb", "hfwb", "jhcb", "chck", "nqnews", "czdaily", "dlrb", "ayrbs", "sqrb_hn", "lbnews",
-    "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "zqbao", "zgzyyb", "zzrsb", "zhhz", "zrzyb", "cannews", "kpsb", "cgpnews", "cenews", "cdm", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "qlwb", "hcwb", "yzwb_zy", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "whrb", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "jlb", "rcb", "czwb_hb", "yzlnb"
+    "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "zqbao", "zgzyyb", "zzrsb", "zhhz", "zrzyb", "cannews", "kpsb", "cgpnews", "cenews", "cdm", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "qlwb", "hcwb", "yzwb_zy", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "whrb", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "jlb", "rcb", "czwb_hb", "yzlnb", "dzxqb", "ynlnb"
 ];
 
 // HTTPS 证书无效、但内容可用的来源（仅这些来源关闭证书校验）。
@@ -8627,62 +8627,73 @@ async fn yunnan_pages_for(
     date: NaiveDate,
     origin: &str,
 ) -> Result<Option<Vec<PdfLink>>> {
+    // 云南网数字报：period 索引确认当日有效，data.json 给出各版 PDF（缺失时用整版图）与文章标题。
     let stamp = date.format("%Y%m%d").to_string();
-    let base = format!("{origin}/html/{}/{stamp}/", date.format("%Y"));
-    let first = format!("{base}{stamp}_001/{stamp}_001.html");
-    let Some(html) = fetch_html(client, &first).await? else {
+    let period_url = format!("{origin}/period/yearMonthDay.json");
+    let Some(period_text) = fetch_html(client, &period_url).await? else {
         return Ok(None);
     };
-    let base_url = Url::parse(&base)?;
-    let selector = Selector::parse("a").map_err(|error| anyhow!("invalid anchor selector: {error:?}"))?;
-    let document = Html::parse_document(&html);
-    let mut editions: Vec<String> = Vec::new();
-    for anchor in document.select(&selector) {
-        let Some(href) = anchor.value().attr("href") else {
-            continue;
-        };
-        let Some(file) = href.rsplit('/').next() else {
-            continue;
-        };
-        let Some(edition) = file.strip_suffix(".html") else {
-            continue;
-        };
-        if edition.starts_with(&format!("{stamp}_")) && !editions.contains(&edition.to_owned()) {
-            editions.push(edition.to_owned());
+    let periods: Value = serde_json::from_str(&period_text).unwrap_or(Value::Null);
+    let mut days: HashSet<String> = HashSet::new();
+    if let Some(years) = periods.as_object() {
+        for months in years.values().filter_map(Value::as_object) {
+            for entries in months.values().filter_map(Value::as_array) {
+                for day in entries.iter().filter_map(Value::as_str) {
+                    days.insert(day.to_owned());
+                }
+            }
         }
     }
-    editions.sort();
-    if editions.is_empty() {
-        editions.push(format!("{stamp}_001"));
+    if !days.contains(&stamp) {
+        return Ok(None);
     }
-    let mut pages = Vec::new();
-    for edition in editions {
-        let url = base_url.join(&format!("{edition}/{edition}.html"))?;
-        let Some(page_html) = fetch_html(client, url.as_str()).await? else {
+    let data_url = format!("{origin}/html/{}/{stamp}/data.json", date.format("%Y"));
+    let Some(text) = fetch_html(client, &data_url).await? else {
+        return Ok(None);
+    };
+    let json: Value = serde_json::from_str(&text)
+        .with_context(|| format!("parsing JSON from {data_url}"))?;
+    let base = Url::parse(&data_url)?;
+    let mut entries: Vec<(String, PdfLink)> = Vec::new();
+    for page in json.as_array().into_iter().flatten() {
+        let resource = page["pagePdfPath"]
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .or_else(|| page["pageImg"].as_str().filter(|value| !value.is_empty()));
+        let Some(resource) = resource else {
             continue;
         };
-        let page_document = Html::parse_document(&page_html);
-        let image_selector = Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
-        let image = page_document
-            .select(&image_selector)
-            .find(|img| img.value().attr("id") == Some("pageImg"))
-            .and_then(|img| img.value().attr("src"))
-            .and_then(|src| url.join(src).ok());
-        let Some(image) = image else {
-            continue;
-        };
-        let number: u32 = edition
-            .rsplit('_')
-            .next()
-            .and_then(|part| part.parse().ok())
-            .unwrap_or((pages.len() + 1) as u32);
-        pages.push(PdfLink {
-            url: image,
-            section_title: clean_title(&page_html, (number - 1) as usize),
-            news_titles: content_titles(&page_html)?,
-        });
+        let number = page["pageNo"].as_str().unwrap_or("").trim();
+        let number = number
+            .parse::<u32>()
+            .map(|value| format!("{value:02}"))
+            .unwrap_or_else(|_| number.to_owned());
+        let name = page["pageName"].as_str().unwrap_or("").trim();
+        let mut titles: Vec<String> = Vec::new();
+        if let Some(articles) = page["onePageArticleList"].as_array() {
+            for article in articles {
+                if let Some(title) = article["mainTitle"].as_str() {
+                    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !title.is_empty() && !titles.contains(&title) {
+                        titles.push(title);
+                    }
+                }
+            }
+        }
+        entries.push((
+            number.clone(),
+            PdfLink {
+                url: base
+                    .join(resource)
+                    .with_context(|| format!("invalid resource URL: {resource}"))?,
+                section_title: format!("{number} {name}").trim().to_owned(),
+                news_titles: titles,
+            },
+        ));
     }
-    Ok(if pages.is_empty() { None } else { Some(pages) })
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let links: Vec<_> = entries.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
 }
 
 async fn download_and_merge_yunnan(client: &Client, date: NaiveDate) -> Result<()> {
@@ -13878,6 +13889,8 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("hhrb", "云南"),
     ("ccwb", "云南"),
     ("mzsb", "云南"),
+    ("dzxqb", "云南"),
+    ("ynlnb", "云南"),
 
     ("xzrb", "西藏"),
     ("xzrbzw", "西藏"),
@@ -14249,6 +14262,8 @@ fn source_menu() -> Vec<(String, String)> {
         ("gjdb", "各界导报"),
         ("fzshb", "贵州法治报"),
         ("mzsb", "民族时报"),
+        ("dzxqb", "滇中新区报"),
+        ("ynlnb", "云南老年报"),
         ("scgrrb", "四川工人日报"),
         ("sxworker", "陕西工人报"),
         ("bzrb", "滨州日报"),
@@ -14929,6 +14944,18 @@ async fn run() -> Result<()> {
             "zgwhb" => download_and_merge_ccmedaily(&client, date).await,
             "ccwb" => download_and_merge_chuncheng(&client, date).await,
             "mzsb" => download_and_merge_mzsb(&client, date).await,
+            "dzxqb" => {
+                download_and_merge_image(&client, date, "滇中新区报", "dzxqb", |day| {
+                    yunnan_pages_for(&client, day, "https://dzxqb.yunnan.cn")
+                })
+                .await
+            }
+            "ynlnb" => {
+                download_and_merge_image(&client, date, "云南老年报", "ynlnb", |day| {
+                    yunnan_pages_for(&client, day, "https://ynlnb.yunnan.cn")
+                })
+                .await
+            }
             "nmgfzb" => download_and_merge_pdf(&client, date, "内蒙古法制报", |day| {
                 xpaper_pages(&client, day, "http://www.nmgfzb.cn/xpaper")
             })
