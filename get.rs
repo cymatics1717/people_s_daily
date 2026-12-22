@@ -58,13 +58,13 @@ const CHINA_DAILY_PUBLICATIONS: &[(&str, &str, &str, &str)] = &[
 const DOMESTIC_SOURCES: &[&str] = &[
     "rmrb", "rmrbhwb", "xptb", "hongkouweekly", "fxdzb", "yongchuanwang", "zzxw", "wlrb", "wsb_2", "xdjtb", "voc", "hyqss", "szb_7", "chinateacher", "yqb", "smnews", "ahscb_2", "zzwb", "cnepaper", "szb_6", "chinatradenews", "zqrb", "dianzibao", "szb", "ribao", "wanbao", "szb_2", "szb_3", "rb", "01ny", "01ny_2", "01ny_3", "pdsxww", "pdsxww_2", "szb_4", "szb_5", "zgsyb_2", "zjfzb", "msb", "zjlnb", "daily", "qjwb", "jnyb", "zjjyb", "zjfzb_2", "xyjb", "dzb", "jyb", "222", "zjwb_2", "news", "zyrb_2", "bsrb", "geermurb", "gongyishibao", "222_2", "zgtdjzb", "fcyym", "zgcsb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "zggfb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb",
     "tjrb", "jwb", "nmgrb", "bfxb", "hhhtrb", "harb", "harb_ha", "hnrb", "ahrb", "gzrb", "gyrb_gy", "gywb", "hbrb", "jlrb", "nxrb", "qhrb", "gsrb", "sxrb", "sxrb_sn", "xarb", "xawb", "csjjdb", "xdbjb",
-    "nfrb", "nd", "hbrb_hb", "ctdsb", "ncxb", "xyrb", "sxrb_3", "sxsb", "esrb", "hgrb", "jzrb_hb", "hsrb_hs", "dcwb", "yicai", "btrb", "gzdaily", "nfgb", "zgshkx", "fjrb", "hxdsb_fj", "fjwsb", "jjjjb", "hssb", "fzrb_fz", "fzwb", "hzdaily", "dskb", "mrsb", "yinchuanrb", "yinchuanwb", "hkrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "dzrb_dz", "lcrb", "lcwb", "fzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "xxcb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "xzsb", "xzfzb", "cjrb", "zzrb", "njrb", "lswb", "cwb", "lnfzb", "szwb", "szsb", "whwb", "fsrb", "sztqb", "sjzrb", "nnwb", "sanqin", "ccwb", "xzrbzw", "rmrbzw", "dhb", "hxdb", "lsrb", "nmgfzb", "hnsb", "sanyarb", "hntqb", "akrb", "sxqnb", "myrb", "scfzb", "lzrb", "zyrb", "gjdb", "fzshb", "zhdaily", "zjwb", "ncb", "mzsb", "lnb", "dyrb", "cxrb", "dtrb", "hhrb", "hywb", "czrb", "sdwb", "smrb", "ssrb", "sznews_sz", "tyrb", "tywb", "yqrb", "yqwb", "ggrb", "jrdz", "qdh", "qzrb", "qzwb", "dnzb", "qzwb_qz", "qzsb", "bjrb_bj", "snrb", "mzrb", "yyb", "zgtyb", "dfcxb", "hsrb", "lyb", "ncrb", "tzrb", "zywb", "syrb", "sywb", "dftobacco", "psrb", "jjrb_jj", "tlrb", "bsb", "zzb", "wlb", "wsb", "xhb", "yzb", "gyrb", "stcn", "zgnyb", "wyb", "cfsn", "xyshjj", "zhgnj", "hnrbncb", "jrab", "jmrb", "jmwb", "jzrb", "gsjjrb", "cena", "xxrb", "hngrrb", "mm111", "yyrb", "cjxxb", "scgrrb", "sxworker", "bzrb", "gdkjb", "jb", "xcgbb", "xjrb", "qhzwb", "dhjkb", "dhmsb", "fydaily", "lssb", "jjdb_sd", "zgjjsb", "jxrb_zj", "jnwb", "zjrb", "zjgrrb", "tarb", "xwcb_gd", "xcrb", "xzrb_sx", "wzrb", "wzwb", "wzdsb", "dtxw", "lhrb", "xfrb", "tkp", "wwp", "tkp_os", "wwp_os", "hkcd", "amrb", "exmoo", "zgdyb", "jydb", "zgxfz", "jjckb", "cnpharm", "qxb", "zgsb", "zscqb", "zgxxb", "zgsyb", "cmrnn", "rmzxb", "zgxw", "zgtssb", "zgyz", "cnfund", "zgkxb", "yxkxb", "qnb", "shxwcb", "shfzb", "dfsports", "pudong", "ybrb", "zggyb", "zgcbb", "ctax", "gjsb", "ldbs", "xsdb", "jnwb_wx", "wxrb", "lhsb", "zlnsb", "jlwb", "jssb", "tcrb", "shangyu", "rarb", "tzrb_tz", "tzwb", "ksrb", "njcb", "czrb_cz", "xdkb", "gxqb", "gaoyou", "yfdzb", "ycrb", "czwb", "yzrb", "jsgrb", "jsjyb", "wjrb", "sqrb", "jyrb", "hmrb", "dtdaily", "dyrb_dy", "csrb", "wujin", "qnzj", "zgggb", "tjb", "rmfyb", "jryh", "qntv", "bzrb_sly", "zswb", "bjmtgnews", "zghjb", "hyrb", "xbfzb", "htrb", "gjlydsb", "yxrb", "gnrb", "fzsb", "pxrb", "hzrb", "mdwb", "ncwb", "yhcb", "ytrb", "altrb", "hainingrb", "xsrb", "nbrb", "nbwb", "xdjb", "jhrb", "jrwb",
-    "qjrb_cq", "hnrb_hn", "hhzb", "mnrb", "zzrb_zz", "qjrb", "szqb", "cqcb", "sxrb_2", "sxwb_2", "ycrb_yc", "lzwb", "mbrb", "lzrb_gx", "gzzrb", "trrb", "zyrb_gs", "zgcjb", "nhwb", "hfrb", "hfwb", "jhcb", "chck", "nqnews", "czdaily", "dlrb", "ayrbs", "sqrb_hn", "lbnews",
-    "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "zqbao", "zgzyyb", "zzrsb", "zhhz", "zrzyb", "cannews", "kpsb", "cgpnews", "cenews", "cdm", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "qlwb", "hcwb", "yzwb_zy", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "whrb", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "jlb", "rcb", "czwb_hb", "yzlnb", "dzxqb", "ynlnb"
+    "nfrb", "nd", "hbrb_hb", "ctdsb", "ncxb", "xyrb", "sxrb_3", "sxsb", "esrb", "hgrb", "jzrb_hb", "hsrb_hs", "dcwb", "yicai", "btrb", "gzdaily", "nfgb", "zgshkx", "fjrb", "hxdsb_fj", "fjwsb", "jjjjb", "hssb", "fzrb_fz", "fzwb", "hzdaily", "dskb", "mrsb", "yinchuanrb", "yinchuanwb", "hkrb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "zglyb", "dzrb", "dzrb_dz", "lcrb", "lcwb", "fzrb", "mrdx", "jcrb", "yzwb", "ycwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "xxcb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "xzsb", "xzfzb", "cjrb", "zzrb", "njrb", "lswb", "cwb", "lnfzb", "szwb", "szsb", "whwb", "fsrb", "sztqb", "sjzrb", "nnwb", "sanqin", "ccwb", "xzrbzw", "rmrbzw", "dhb", "hxdb", "lsrb", "nmgfzb", "hnsb", "sanyarb", "hntqb", "akrb", "sxqnb", "myrb", "scfzb", "lzrb", "zyrb", "gjdb", "fzshb", "zhdaily", "zjwb", "ncb", "mzsb", "lnb", "dyrb", "cxrb", "dtrb", "hhrb", "hywb", "czrb", "sdwb", "smrb", "ssrb", "sznews_sz", "tyrb", "tywb", "yqrb", "yqwb", "ggrb", "jrdz", "qdh", "qzrb", "qzwb", "dnzb", "qzwb_qz", "qzsb", "bjrb_bj", "snrb", "mzrb", "yyb", "zgtyb", "dfcxb", "hsrb", "lyb", "ncrb", "tzrb", "zywb", "syrb", "sywb", "dftobacco", "psrb", "jjrb_jj", "tlrb", "bsb", "zzb", "wlb", "wsb", "xhb", "yzb", "gyrb", "stcn", "zgnyb", "wyb", "cfsn", "xyshjj", "zhgnj", "hnrbncb", "jrab", "jmrb", "jmwb", "jzrb", "gsjjrb", "cena", "xxrb", "hngrrb", "mm111", "yyrb", "cjxxb", "scgrrb", "sxworker", "bzrb", "gdkjb", "jb", "xcgbb", "xjrb", "qhzwb", "dhjkb", "dhmsb", "fydaily", "lssb", "jjdb_sd", "zgjjsb", "jxrb_zj", "jnwb", "zjrb", "zjgrrb", "tarb", "xwcb_gd", "xcrb", "xzrb_sx", "wzrb", "wzwb", "wzdsb", "dtxw", "lhrb", "xfrb", "tkp", "wwp", "tkp_os", "wwp_os", "hkcd", "amrb", "exmoo", "zgdyb", "jydb", "zgxfz", "jjckb", "cnpharm", "qxb", "zgsb", "zscqb", "zgxxb", "zgsyb", "zgshb", "zgjyb", "zgshb_sh", "cmrnn", "rmzxb", "zgxw", "zgtssb", "zgyz", "cnfund", "zgkxb", "yxkxb", "qnb", "shxwcb", "shfzb", "dfsports", "pudong", "ybrb", "zggyb", "zgcbb", "ctax", "gjsb", "ldbs", "xsdb", "jnwb_wx", "wxrb", "lhsb", "zlnsb", "jlwb", "jssb", "tcrb", "shangyu", "rarb", "tzrb_tz", "tzwb", "ksrb", "njcb", "czrb_cz", "xdkb", "gxqb", "gaoyou", "yfdzb", "ycrb", "czwb", "yzrb", "jsgrb", "jsjyb", "wjrb", "sqrb", "jyrb", "hmrb", "dtdaily", "dyrb_dy", "csrb", "wujin", "qnzj", "zgggb", "tjb", "rmfyb", "jryh", "qntv", "bzrb_sly", "zswb", "bjmtgnews", "zghjb", "hyrb", "xbfzb", "htrb", "gjlydsb", "yxrb", "gnrb", "fzsb", "pxrb", "hzrb", "mdwb", "ncwb", "yhcb", "ytrb", "altrb", "hainingrb", "xsrb", "nbrb", "nbwb", "xdjb", "jhrb", "jrwb",
+    "qjrb_cq", "hnrb_hn", "hhzb", "mnrb", "zzrb_zz", "qjrb", "szqb", "cqcb", "sxrb_2", "sxwb_2", "ycrb_yc", "lzwb", "mbrb", "lzrb_gx", "gzzrb", "trrb", "zyrb_gs", "nhwb", "hfrb", "hfwb", "jhcb", "chck", "nqnews", "czdaily", "dlrb", "ayrbs", "sqrb_hn", "lbnews",
+    "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "zqbao", "zgzyyb", "zzrsb", "zhhz", "zrzyb", "cannews", "kpsb", "cgpnews", "cenews", "cdm", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "qlwb", "hcwb", "yzwb_zy", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "whrb", "jjwb", "dqrb", "dqwb", "ccwb_cc", "yzwb_yz", "hdrb", "hdwb", "zzwb_sd", "zkrb", "zkwb", "zjrb_zj", "jjwb_zj", "djwb", "whrb_wuhu", "ymwb", "xss", "yinchao", "hrsk", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "jlb", "rcb", "czwb_hb", "yzlnb", "gyrb_sc", "bzrb_sc", "masrb", "wjwb", "dzxqb", "ynlnb", "xzb_xt", "xtrb", "cdrb_hb", "bdrb_bd", "bdwb_bd", "sxwb", "dtwb", "jjwb_jx", "srb", "xywb", "kfrb", "blwb", "szdaily", "gmxw", "lhxw", "mmwb", "xywb_xy", "eswb", "syrb_sy", "sywb_sy", "szjy", "barb", "szrb_sui", "strb", "tqqnb", "swrb", "lzwb_gx", "zgkyb", "zgzqb", "yyb_cn", "zgysb", "zgzlb", "nshw", "qiushi", "cgp_ip", "cjb_ip", "zgnz", "btrb_bt", "btwb_bt", "wfrb_wf", "wfwb_wf", "tsrb_ts", "ylrb_yl", "ncrb_sc", "ncwb_sc", "ybrb_yb", "dyrb_sc", "rmga", "jtaqzk"
 ];
 
 // HTTPS 证书无效、但内容可用的来源（仅这些来源关闭证书校验）。
-const INSECURE_SOURCES: &[&str] = &["jxrb", "dlrb_dl", "rmydb"];
+const INSECURE_SOURCES: &[&str] = &["jxrb", "dlrb_dl", "rmydb", "hdrb", "hdwb"];
 
 type Aes128CbcEnc = cbc::Encryptor<Aes128>;
 type Aes128CbcDec = cbc::Decryptor<Aes128>;
@@ -842,6 +842,15 @@ fn normalize_pdf_startxref(buffer: &mut Vec<u8>) {
 }
 
 fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> Result<()> {
+    merge_pdfs_with(files, output_path, true)
+}
+
+/// page_bookmarks=false 时只为文章标题写一级书签（用于《求是》这类目录结构）。
+fn merge_pdfs_with(
+    files: &[(String, Vec<String>, PathBuf)],
+    output_path: &Path,
+    page_bookmarks: bool,
+) -> Result<()> {
     if files.is_empty() {
         bail!("cannot merge an empty list of PDF files");
     }
@@ -956,15 +965,24 @@ fn merge_pdfs(files: &[(String, Vec<String>, PathBuf)], output_path: &Path) -> R
             }
             None => None,
         };
-        let section_id = merged.add_bookmark(
-            Bookmark::new(page_title, [0.0, 0.0, 0.0], 0, page_id),
-            parent,
-        );
-        for title in news_titles {
-            merged.add_bookmark(
-                Bookmark::new(title, [0.0, 0.0, 0.0], 0, page_id),
-                Some(section_id),
+        if page_bookmarks {
+            let section_id = merged.add_bookmark(
+                Bookmark::new(page_title, [0.0, 0.0, 0.0], 0, page_id),
+                parent,
             );
+            for title in news_titles {
+                merged.add_bookmark(
+                    Bookmark::new(title, [0.0, 0.0, 0.0], 0, page_id),
+                    Some(section_id),
+                );
+            }
+        } else {
+            for title in news_titles {
+                merged.add_bookmark(
+                    Bookmark::new(title, [0.0, 0.0, 0.0], 0, page_id),
+                    None,
+                );
+            }
         }
     }
     merged.renumber_objects();
@@ -1748,10 +1766,32 @@ where
     F: Fn(NaiveDate) -> Fut,
     Fut: std::future::Future<Output = Result<Option<Vec<PdfLink>>>>,
 {
+    download_and_merge_pdf_with(client, date, paper_name, fetch, None).await
+}
+
+async fn download_and_merge_pdf_with<F, Fut>(
+    client: &Client,
+    date: NaiveDate,
+    paper_name: &str,
+    fetch: F,
+    relabel: Option<fn(&Path) -> Option<String>>,
+) -> Result<()>
+where
+    F: Fn(NaiveDate) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<Vec<PdfLink>>>>,
+{
     println!("Fetching {paper_name} pages for {}", date.format("%Y-%m-%d"));
     let (day, links) = recent_links(paper_name, date, fetch).await?;
     let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
-    let files = download_all_files(client, links, &output_dir).await?;
+    let mut files = download_all_files(client, links, &output_dir).await?;
+    if let Some(relabel) = relabel {
+        for (title, _, path) in files.iter_mut() {
+            if let Some(label) = relabel(path) {
+                let number = title.split('版').next().unwrap_or(title).to_string();
+                *title = format!("{number} {label}");
+            }
+        }
+    }
     let output_path = output_dir.join(format!("{paper_name}-{}.pdf", day.format("%Y%m%d")));
     merge_pdfs(&files, &output_path)?;
     println!("Merged PDF written to {}", output_path.display());
@@ -2215,9 +2255,15 @@ async fn nyrb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
 const AQSC_API: &str = "https://yjpc.aqsc.cn/mi4-web/newspaper/get_newspaper_json";
 
 /// 中国应急管理报：get_newspaper_json 接口给出各版 PDF、版名与文章标题。
-async fn aqsc_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+async fn mi4_pages(
+    client: &Client,
+    api: &str,
+    wb_id: u64,
+    newspaper_id: u64,
+    date: NaiveDate,
+) -> Result<Option<Vec<PdfLink>>> {
     let url = format!(
-        "{AQSC_API}?wbId=119&newspaperId=3&mdndDate={}&openid=",
+        "{api}?wbId={wb_id}&newspaperId={newspaper_id}&mdndDate={}&openid=",
         date.format("%Y-%m-%d")
     );
     let response = client
@@ -2244,7 +2290,7 @@ async fn aqsc_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
         return Ok(None);
     }
     let issue: Value =
-        serde_json::from_str(issue_text).context("parsing 中国应急管理报 newspaperJson")?;
+        serde_json::from_str(issue_text).context("parsing mi4 newspaperJson")?;
     let mut links = Vec::new();
     for page in issue["paperInfo"].as_array().into_iter().flatten() {
         let Some(pdf) = page["paperPDF"].as_str() else {
@@ -2276,6 +2322,20 @@ async fn aqsc_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
         });
     }
     Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+async fn aqsc_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    mi4_pages(client, AQSC_API, 119, 3, date).await
+}
+
+const BD_API: &str = "https://www.bdxwnet.cn/mi4-web/newspaper/get_newspaper_json";
+
+async fn bd_pages(
+    client: &Client,
+    date: NaiveDate,
+    newspaper_id: u64,
+) -> Result<Option<Vec<PdfLink>>> {
+    mi4_pages(client, BD_API, 111, newspaper_id, date).await
 }
 
 const JKB_API: &str = "https://faxing.jkb.com.cn:8000/api";
@@ -2728,9 +2788,6 @@ async fn cosco_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfL
     Ok(if links.is_empty() { None } else { Some(links) })
 }
 
-const MZB_BASE: &str = "https://www.mzb.com.cn";
-const MZB_MENU_API: &str = "https://www.mzb.com.cn/reader/layout/findBmMenuPub.do";
-const MZB_DETAIL_API: &str = "https://www.mzb.com.cn/reader/layout/getBmDetailPub.do";
 
 fn decode_html_title(raw: &str) -> String {
     let once = Html::parse_fragment(raw)
@@ -2750,92 +2807,6 @@ fn decode_html_title(raw: &str) -> String {
 /// getBmDetailPub 按版号返回 DOCTITLE 作为二级标题。
 /// 整版资源优先用 PDPATH（每版 PDF），没有时退回 JPPATH_ZT（原图 4227×6378），
 /// 再退回 JPPATH（350×528）。
-async fn mzb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
-    let stamp = date.format("%Y%m%d").to_string();
-    let menu_url = format!("{MZB_MENU_API}?docPubTime={stamp}");
-    let response = client
-        .post(&menu_url)
-        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
-        .send()
-        .await
-        .with_context(|| format!("requesting {menu_url}"))?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(None);
-    }
-    let text = response
-        .error_for_status()
-        .with_context(|| format!("{menu_url} returned an error"))?
-        .text()
-        .await?;
-    let menu: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    let base = Url::parse(MZB_BASE)?;
-    let mut links = Vec::new();
-    for page in menu.as_array().into_iter().flatten() {
-        let bc = page["IRCATELOG"].as_str().unwrap_or("").trim();
-        let pdf = page["PDPATH"].as_str().unwrap_or("").trim();
-        let image = page["BM_JPG_URL"]["JPPATH_ZT"]
-            .as_str()
-            .filter(|value| !value.is_empty())
-            .or_else(|| page["JPPATH"].as_str().filter(|value| !value.is_empty()));
-        if bc.is_empty() || (pdf.is_empty() && image.is_none()) {
-            continue;
-        }
-        let detail_url = format!("{MZB_DETAIL_API}?bc={bc}&docpubtime={stamp}");
-        let mut titles: Vec<String> = Vec::new();
-        if let Ok(response) = client
-            .get(&detail_url)
-            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
-            .send()
-            .await
-        {
-            if let Ok(text) = response.text().await {
-                if let Ok(items) = serde_json::from_str::<Vec<Value>>(&text) {
-                    for item in items {
-                        if let Some(title) = item["DOCTITLE"].as_str() {
-                            let title = decode_html_title(title);
-                            if !title.is_empty() && !titles.contains(&title) {
-                                titles.push(title);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let number = bc.strip_suffix('B').unwrap_or(bc);
-        let label = format!("{number} {}", page["BM"].as_str().unwrap_or("").trim())
-            .trim()
-            .to_owned();
-        let mut resource: Option<Url> = None;
-        if !pdf.is_empty() {
-            let pdf_url = base.join(&format!("epaper/{pdf}"))?;
-            let allowed = client
-                .head(pdf_url.clone())
-                .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
-                .send()
-                .await
-                .map(|response| response.status().is_success())
-                .unwrap_or(false);
-            if allowed {
-                resource = Some(pdf_url);
-            }
-        }
-        if resource.is_none() {
-            if let Some(image) = image {
-                resource = Some(base.join(&format!("epaper/{image}"))?);
-            }
-        }
-        let Some(url) = resource else {
-            continue;
-        };
-        links.push(PdfLink {
-            url,
-            section_title: label,
-            news_titles: titles,
-        });
-    }
-    Ok(if links.is_empty() { None } else { Some(links) })
-}
-
 const HSCB_BASE: &str = "https://szb.hscbw.com:8081";
 
 /// 华声晨报：index.htm 的版面导航列出各版名称与整版 PDF。
@@ -3155,11 +3126,12 @@ async fn xinair_pages(
     date: NaiveDate,
     sid: &str,
     cid: &str,
+    api: &str,
 ) -> Result<Option<Vec<PdfLink>>> {
     let day = date.format("%Y-%m-%d").to_string();
     let sign = xinair_sign_params(sid);
     let token_sign = sha1_hex(&format!("{}{}{}", sign.src_key, sign.device, XINAIR_SOURCE));
-    let token_url = format!("{XINAIR_BASE}/api/getAppToken");
+    let token_url = format!("{api}/getAppToken");
     let response = client
         .post(&token_url)
         .header("tenant", &sign.tenant)
@@ -3195,7 +3167,7 @@ async fn xinair_pages(
         "{}{}{}{}{}",
         sign.src_key, cid, sign.device, XINAIR_SOURCE, token
     ));
-    let mut url = Url::parse(&format!("{XINAIR_BASE}/api/getLayoutsDy"))?;
+    let mut url = Url::parse(&format!("{api}/getLayoutsDy"))?;
     url.query_pairs_mut()
         .append_pair("sid", sid)
         .append_pair("cid", cid)
@@ -3229,8 +3201,12 @@ async fn xinair_pages(
         let Some(image) = layout["picUrl"].as_str() else {
             continue;
         };
-        // 图片服务支持 @{宽度}w 后缀，取 2000 宽的更高清版本。
-        let image = format!("{image}@2000w");
+        // 图片服务支持 @{宽度}w 后缀：按版面逻辑宽度取图，至少 2000 宽。
+        let width = layout["width"]
+            .as_u64()
+            .or_else(|| layout["width"].as_str().and_then(|value| value.parse().ok()))
+            .unwrap_or(0);
+        let image = format!("{image}@{}w", width.max(2000));
         let label = [
             layout["layoutName"].as_str().unwrap_or("").trim(),
             layout["name"].as_str().unwrap_or("").trim(),
@@ -3975,11 +3951,24 @@ async fn csgyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfL
 }
 
 const XMB_BASE: &str = "https://szb.farmer.com.cn/xmb/zgxmsyb";
+const YYB_BASE: &str = "https://szb.farmer.com.cn/yyb/zgyyb";
 
 /// 中国畜牧兽医报：data.json 给出每版 PDF 与版名（pageImg 仅 390×559 缩略图）。
 async fn xmb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    farmer_pages(client, date, XMB_BASE).await
+}
+
+async fn yyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    farmer_pages(client, date, YYB_BASE).await
+}
+
+async fn farmer_pages(
+    client: &Client,
+    date: NaiveDate,
+    base: &str,
+) -> Result<Option<Vec<PdfLink>>> {
     let stamp = date.format("%Y%m%d").to_string();
-    let data_url = format!("{XMB_BASE}/html/{}/{stamp}/data.json", date.format("%Y"));
+    let data_url = format!("{base}/html/{}/{stamp}/data.json", date.format("%Y"));
     // 站点对 HTML/JSON 强制 gzip，复用农民日报的 gzip 文本抓取。
     let Some(text) = nyrb_text(client, &data_url).await? else {
         return Ok(None);
@@ -4000,7 +3989,7 @@ async fn xmb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLin
         let page_url = if href.is_empty() {
             data_url.clone()
         } else {
-            format!("{XMB_BASE}/html/{}/{stamp}/{stamp}_{number}/{href}", date.format("%Y"))
+            format!("{base}/html/{}/{stamp}/{stamp}_{number}/{href}", date.format("%Y"))
         };
         let mut titles: Vec<String> = Vec::new();
         for item in page["onePageArticleList"].as_array().into_iter().flatten() {
@@ -4015,6 +4004,1520 @@ async fn xmb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLin
         links.push(PdfLink {
             url: Url::parse(&page_url)?.join(pdf)?,
             section_title: format!("{number:02} {name}").trim().to_owned(),
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const SXRB_BASE: &str = "https://epaper.sxrb.com";
+
+fn sxrb_resource_urls(html: &str, attribute: &str, needle: &str, suffix: &str, skip: &[&str]) -> Vec<Url> {
+    let mut urls: Vec<Url> = Vec::new();
+    for chunk in html.split(attribute).skip(1) {
+        let raw = chunk.split('"').next().unwrap_or("");
+        if !raw.contains(needle) || !raw.ends_with(suffix) || skip.iter().any(|end| raw.ends_with(end)) {
+            continue;
+        }
+        if let Ok(url) = Url::parse(raw) {
+            if !urls.contains(&url) {
+                urls.push(url);
+            }
+        }
+    }
+    urls
+}
+
+/// 山西日报/山西晚报：方正 PC 版面。
+/// 版面标题与新闻标题取自 HTML（h3.h3Class 与 ul.ulClass），资源优先每版 PDF，
+/// PDF 不可用时回退整版图。
+async fn sxrb_pages(
+    client: &Client,
+    date: NaiveDate,
+    paper: &str,
+) -> Result<Option<Vec<PdfLink>>> {
+    let index_url = format!(
+        "{SXRB_BASE}/{paper}/pc/column/{}/{}/col01.html",
+        date.format("%Y%m"),
+        date.format("%d")
+    );
+    let Some(html) = fetch_html(client, &index_url).await? else {
+        return Ok(None);
+    };
+    let document = Html::parse_document(&html);
+    let h3_selector =
+        Selector::parse("h3.h3Class").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let ul_selector =
+        Selector::parse("ul.ulClass").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let span_selector =
+        Selector::parse("span").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut lists: HashMap<String, Vec<String>> = HashMap::new();
+    for list in document.select(&ul_selector) {
+        let id = list.value().attr("id").unwrap_or("").to_owned();
+        let mut titles: Vec<String> = Vec::new();
+        for span in list.select(&span_selector) {
+            let title = span
+                .text()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !title.is_empty() && !titles.contains(&title) {
+                titles.push(title);
+            }
+        }
+        lists.insert(id, titles);
+    }
+    let mut entries: Vec<PdfLink> = Vec::new();
+    for heading in document.select(&h3_selector) {
+        let Some(pdf) = heading.value().attr("data-pdfurl") else {
+            continue;
+        };
+        let text = heading
+            .text()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let digits: String = text.chars().take_while(|c| c.is_ascii_digit()).collect();
+        let name = text
+            .split_once('版')
+            .map(|(_, rest)| rest.trim_start_matches(['：', ':']).trim())
+            .unwrap_or("");
+        let section_title = match digits.parse::<u32>() {
+            Ok(number) => format!("{number:02} {name}").trim().to_owned(),
+            Err(_) => text,
+        };
+        entries.push(PdfLink {
+            url: Url::parse(pdf).with_context(|| format!("invalid PDF URL: {pdf}"))?,
+            section_title,
+            news_titles: lists.get(&digits).cloned().unwrap_or_default(),
+        });
+    }
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    let first = entries
+        .first()
+        .map(|entry| entry.url.clone())
+        .context("山西日报系 PDF 列表为空")?;
+    let accessible = client
+        .head(first)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .map(|response| response.status().is_success())
+        .unwrap_or(false);
+    if accessible {
+        return Ok(Some(entries));
+    }
+    let images = sxrb_resource_urls(&html, "src=\"", "/pc/pic/", ".jpg", &["_m.jpg", "_s.jpg"]);
+    Ok(if images.is_empty() {
+        None
+    } else {
+        Some(
+            images
+                .into_iter()
+                .enumerate()
+                .map(|(index, url)| PdfLink {
+                    url,
+                    section_title: format!("第{:02}版", index + 1),
+                    news_titles: Vec::new(),
+                })
+                .collect(),
+        )
+    })
+}
+
+/// 潍坊日报/晚报：IssueIndex → 头版；头版 HTML 的版次目录给出各版名称，逐版取 PDF。
+/// 版面页没有文章列表，因此只生成一级书签。
+async fn weifang_pages(client: &Client, date: NaiveDate, host: &str) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("http://{host}.wfnews.com.cn/content/{}", date.format("%Y%m%d"));
+    let index_url = format!("{base}/IssueIndex.htm");
+    let Some(html) = fetch_html(client, &index_url).await? else {
+        return Ok(None);
+    };
+    let Some(refresh) = meta_refresh_url(&html) else {
+        return Ok(None);
+    };
+    let index_base = Url::parse(&index_url)?;
+    let first_url = index_base.join(refresh)?;
+    let Some(first_html) = fetch_html(client, first_url.as_str()).await? else {
+        return Ok(None);
+    };
+    let document = Html::parse_document(&first_html);
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut links: Vec<PdfLink> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        if !href.starts_with("Page") || !href.ends_with(".htm") {
+            continue;
+        }
+        let text = anchor.text().collect::<Vec<_>>().join(" ");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let Some((number, name)) = text.split_once('版') else {
+            continue;
+        };
+        let Ok(number) = number.trim().parse::<u32>() else {
+            continue;
+        };
+        let name = name.trim_start_matches([':', '：']).trim();
+        let page_url = first_url.join(href)?;
+        let Some(page_html) = fetch_html(client, page_url.as_str()).await? else {
+            continue;
+        };
+        let mut pdf = None;
+        for (index, _) in page_html.match_indices(".pdf") {
+            let end = index + 4;
+            if let Some(start) = page_html[..end].rfind("href=\"") {
+                let candidate = &page_html[start + 6..end];
+                if !candidate.contains(['"', '\'', ' ', '<', '>']) {
+                    pdf = Some(candidate);
+                    break;
+                }
+            }
+        }
+        let Some(pdf) = pdf else {
+            continue;
+        };
+        let pdf_url = page_url.join(pdf)?;
+        if !seen.insert(pdf_url.to_string()) {
+            continue;
+        }
+        let page_document = Html::parse_document(&page_html);
+        let overlink_selector = Selector::parse("a.overlink")
+            .map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+        let mut news_titles: Vec<String> = Vec::new();
+        for anchor in page_document.select(&overlink_selector) {
+            let value = anchor.value();
+            // 静态页面用 neirong，浏览器渲染后为 title。
+            let Some(title) = value.attr("title").or_else(|| value.attr("neirong")) else {
+                continue;
+            };
+            let title = decode_html_title(title);
+            if !title.is_empty() && !news_titles.contains(&title) {
+                news_titles.push(title);
+            }
+        }
+        links.push(PdfLink {
+            url: pdf_url,
+            section_title: format!("{number:02} {name}").trim().to_owned(),
+            news_titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+/// 南充日报/南充晚报：{date}-{pageno}.json 给出各版 PDF、整版图与文章标题。
+/// PDF 不可下载时回退 pageimage。
+async fn nanchong_pages(
+    client: &Client,
+    date: NaiveDate,
+    host: &str,
+    paper: &str,
+) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let root = format!("http://{host}/upload/{paper}/{stamp}");
+    let root_url = Url::parse(&format!("{root}/"))?;
+
+    async fn fetch(client: &Client, root: &str, stamp: &str, pageno: &str) -> Result<Option<Value>> {
+        let url = format!("{root}/{stamp}-{pageno}.json");
+        let Some(text) = fetch_html(client, &url).await? else {
+            return Ok(None);
+        };
+        Ok(Some(serde_json::from_str(&text).unwrap_or(Value::Null)))
+    }
+
+    let Some(first) = fetch(client, &root, &stamp, "A1").await? else {
+        return Ok(None);
+    };
+    let mut pages: Vec<PdfLink> = Vec::new();
+    let mut pdf_ok: Option<bool> = None;
+    for layout in first["layoutlist"].as_array().into_iter().flatten() {
+        let pageno = layout["pageno"].as_str().unwrap_or("").trim().to_owned();
+        let name = layout["pagename"].as_str().unwrap_or("").trim().to_owned();
+        if pageno.is_empty() {
+            continue;
+        }
+        let data = if pageno == "A1" {
+            first.clone()
+        } else {
+            match fetch(client, &root, &stamp, &pageno).await? {
+                Some(data) => data,
+                None => continue,
+            }
+        };
+        let Some(items) = data["infolist"]["list"].as_array() else {
+            continue;
+        };
+        if items.is_empty() {
+            continue;
+        }
+        let pdf = items[0]["pdf"].as_str().unwrap_or("");
+        let image = items[0]["pageimage"].as_str().unwrap_or("");
+        if !pdf.is_empty() && pdf_ok.is_none() {
+            let probe = client
+                .head(root_url.join(pdf)?)
+                .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+                .send()
+                .await
+                .map(|response| response.status().is_success())
+                .unwrap_or(false);
+            pdf_ok = Some(probe);
+        }
+        let resource = if !pdf.is_empty() && pdf_ok == Some(true) {
+            pdf
+        } else {
+            image
+        };
+        if resource.is_empty() {
+            continue;
+        }
+        let mut titles: Vec<String> = Vec::new();
+        for item in items {
+            if let Some(title) = item["title"].as_str() {
+                let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !title.is_empty() && !titles.contains(&title) {
+                    titles.push(title);
+                }
+            }
+        }
+        pages.push(PdfLink {
+            url: root_url.join(resource)?,
+            section_title: if name.is_empty() { pageno } else { name },
+            news_titles: titles,
+        });
+    }
+    Ok(if pages.is_empty() { None } else { Some(pages) })
+}
+
+const FOUNDERFX_API: &str = "https://www.founderfx.cn/web/ebook";
+
+/// 宜宾日报（方正电子报刊云）：期刊列表按期，getOneEpaper 给出各版图片与目录。
+async fn ybyb_pages(
+    client: &Client,
+    date: NaiveDate,
+    baozhi_id: u64,
+) -> Result<Option<Vec<PdfLink>>> {
+    let list_url = format!(
+        "{FOUNDERFX_API}/baozhi/getEpapersByBaoZhiId?id={baozhi_id}&yearStr={}",
+        date.format("%Y")
+    );
+    let response = client
+        .get(&list_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {list_url}"))?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    let text = response
+        .error_for_status()
+        .with_context(|| format!("{list_url} returned an error"))?
+        .text()
+        .await?;
+    let json: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    let target = date.format("%Y%m%d").to_string();
+    let mut issue_id = None;
+    for entry in json["data"].as_array().into_iter().flatten() {
+        let Some(millis) = entry["publishDate"].as_i64() else {
+            continue;
+        };
+        let seconds = millis / 1000 + 8 * 3600;
+        if let Some(when) = chrono::DateTime::from_timestamp(seconds, 0) {
+            if when.format("%Y%m%d").to_string() == target {
+                issue_id = entry["id"].as_i64();
+                break;
+            }
+        }
+    }
+    let Some(issue_id) = issue_id else {
+        eprintln!("DEBUG qs: no issue matched for {date}");
+        return Ok(None);
+    };
+    let one_url = format!("{FOUNDERFX_API}/epaper/getOneEpaper?id={issue_id}");
+    let one_text = client
+        .get(&one_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {one_url}"))?
+        .error_for_status()
+        .with_context(|| format!("{one_url} returned an error"))?
+        .text()
+        .await?;
+    let one: Value = serde_json::from_str(&one_text).unwrap_or(Value::Null);
+    let data = &one["data"];
+    let mut path = data["path"].as_str().unwrap_or("").to_owned();
+    if path.starts_with("//") {
+        path = format!("https:{path}");
+    }
+    let page_number = data["pageNumber"].as_u64().unwrap_or(0);
+    if path.is_empty() || page_number == 0 {
+        return Ok(None);
+    }
+    // catalog 是 JSON 字符串，含各版文章目录。
+    let catalog: Value = match &data["catalog"] {
+        Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
+        value => value.clone(),
+    };
+    let mut labels: HashMap<u32, Vec<String>> = HashMap::new();
+    for group in catalog["catalogList"].as_array().into_iter().flatten() {
+        for item in group["children"].as_array().into_iter().flatten() {
+            let (Some(page), Some(label)) = (item["page"].as_u64(), item["label"].as_str()) else {
+                continue;
+            };
+            let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !label.is_empty() {
+                labels.entry(page as u32).or_default().push(label);
+            }
+        }
+    }
+    // 大样接口给出每版 PDF 地址（pdfFile），缺失时用整版图（picFile）。
+    let dayang_url = format!("{FOUNDERFX_API}/epaper/getDaYangByEpaperId?id={issue_id}&module=epaper");
+    let dayang_text = client
+        .get(&dayang_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {dayang_url}"))?
+        .error_for_status()
+        .with_context(|| format!("{dayang_url} returned an error"))?
+        .text()
+        .await?;
+    let dayang: Value = serde_json::from_str(&dayang_text).unwrap_or(Value::Null);
+    let dayang_entries: Vec<Value> = dayang["data"].as_array().cloned().unwrap_or_default();
+    if labels.values().all(|titles| titles.is_empty()) {
+        // catalog 为空时，逐版用 getEpaperXYList 的文章标题。
+        for entry in &dayang_entries {
+            let Some(dayang_id) = entry["id"].as_i64() else {
+                continue;
+            };
+            let xy_url = format!("{FOUNDERFX_API}/epaperXY/getEpaperXYList?dayangId={dayang_id}");
+            let Ok(response) = client
+                .get(&xy_url)
+                .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+                .send()
+                .await
+            else {
+                continue;
+            };
+            let Ok(text) = response.text().await else {
+                continue;
+            };
+            let xy: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+            let number = entry["pageNo"].as_u64().unwrap_or(0) as u32;
+            for item in xy["data"].as_array().into_iter().flatten() {
+                if let Some(title) = item["title"].as_str() {
+                    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !title.is_empty() {
+                        let entry = labels.entry(number).or_default();
+                        if !entry.contains(&title) {
+                            entry.push(title);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut entries: Vec<(u32, PdfLink)> = Vec::new();
+    for entry in &dayang_entries {
+        let number = entry["pageNo"].as_u64().unwrap_or(0) as u32;
+        let pdf = entry["pdfFile"].as_str().unwrap_or("").trim();
+        let pic = entry["picFile"].as_str().unwrap_or("").trim();
+        let resource = if !pdf.is_empty() {
+            format!("https://img.founderfx.cn/{}", pdf.trim_start_matches('/'))
+        } else if !pic.is_empty() {
+            if pic.starts_with("http") {
+                pic.to_owned()
+            } else {
+                format!("https:{pic}")
+            }
+        } else {
+            continue;
+        };
+        let Ok(url) = Url::parse(&resource) else {
+            continue;
+        };
+        entries.push((
+            number,
+            PdfLink {
+                url,
+                section_title: format!("第{number:02}版"),
+                news_titles: labels.get(&number).cloned().unwrap_or_default(),
+            },
+        ));
+    }
+    entries.sort_by_key(|entry| entry.0);
+    let links: Vec<_> = entries.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const GYRM_BASE: &str = "https://e.gyxww.cn/gyrm";
+
+/// 广元日报：版面列表页给出当日各版，版面页的 data-pdfUrl 按顺序列出全部 PDF。
+async fn gyrm_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let index_url = format!("{GYRM_BASE}/pc/index.html");
+    let Some(html) = fetch_html(client, &index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(&index_url)?;
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let pdf_selector =
+        Selector::parse("span.pdfUrl").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let ymd = format!("{}/{:02}", date.format("%Y%m"), date.day());
+    let mut nodes: Vec<Url> = Vec::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(rest) = href.strip_prefix("column/") else {
+            continue;
+        };
+        let mut parts = rest.split('/');
+        let (ym, dd) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+        if format!("{ym}/{dd}") != ymd {
+            return Ok(None);
+        }
+        if let Ok(url) = base.join(href) {
+            if !nodes.contains(&url) {
+                nodes.push(url);
+            }
+        }
+    }
+    let mut links = Vec::new();
+    for (ordinal, node) in nodes.iter().enumerate() {
+        let Some(page_html) = fetch_html(client, node.as_str()).await? else {
+            continue;
+        };
+        let page_document = Html::parse_document(&page_html);
+        let pdfs: Vec<&str> = page_document
+            .select(&pdf_selector)
+            .filter_map(|span| span.value().attr("data-pdfurl"))
+            .collect();
+        if pdfs.is_empty() {
+            continue;
+        }
+        let pdf = pdfs.get(ordinal).copied().unwrap_or(pdfs[0]);
+        let Ok(url) = Url::parse(pdf) else {
+            continue;
+        };
+        links.push(PdfLink {
+            url,
+            section_title: format!("第{:02}版", ordinal + 1),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const BZGD_BASE: &str = "https://szb.bzgd.com/pc/html";
+
+/// 巴中日报：各版页面互不链接且内容相同，取 colA01；版面图按文件名序号对应版次。
+async fn bazhong_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let url = format!(
+        "{BZGD_BASE}/{}{:02}/{:02}/colA01.html",
+        date.format("%Y"),
+        date.month(),
+        date.day()
+    );
+    let Some(html) = fetch_html(client, &url).await? else {
+        return Ok(None);
+    };
+    let document = Html::parse_document(&html);
+    let edition_selector = Selector::parse("span[data-edition]")
+        .map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut editions: Vec<String> = Vec::new();
+    for span in document.select(&edition_selector) {
+        let code = span.value().attr("data-edition").unwrap_or("");
+        let text = span
+            .text()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let name = text
+            .trim_start_matches(|c: char| c != '：' && c != ':')
+            .trim_start_matches(['：', ':'])
+            .trim();
+        editions.push(format!("{code} {name}").trim().to_owned());
+    }
+    let mut images: Vec<(u64, String)> = Vec::new();
+    for chunk in html.split("https://szb.bzgd.com/pc/pic/").skip(1) {
+        let rest = chunk.split('"').next().unwrap_or("");
+        let file = format!("https://szb.bzgd.com/pc/pic/{rest}");
+        if !file.ends_with(".jpg") || file.ends_with("_m.jpg") {
+            continue;
+        }
+        let prefix: u64 = rest
+            .split('_')
+            .next()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        if !images.iter().any(|(_, existing)| existing == &file) {
+            images.push((prefix, file));
+        }
+    }
+    images.sort_by_key(|(prefix, _)| *prefix);
+    let links: Vec<PdfLink> = images
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, (_, image))| {
+            let url = Url::parse(&image).ok()?;
+            Some(PdfLink {
+                url,
+                section_title: editions
+                    .get(index)
+                    .cloned()
+                    .unwrap_or_else(|| format!("第{:02}版", index + 1)),
+                news_titles: Vec::new(),
+            })
+        })
+        .collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const MASSJZT_BASE: &str = "http://epaper.massjzt.cn";
+
+/// 马鞍山日报/皖江晚报：版面页互不链接，按 node_1、2… 探测，每版取整版图。
+async fn mass_jzt_pages(client: &Client, date: NaiveDate, paper: &str) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("{MASSJZT_BASE}/{paper}/PC/layout/{}", date.format("%Y%m/%d"));
+    let img_selector =
+        Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut links = Vec::new();
+    let mut misses = 0;
+    for number in 1..=100u32 {
+        let url = format!("{base}/node_{number}.html");
+        let Some(html) = fetch_html(client, &url).await? else {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        };
+        misses = 0;
+        let document = Html::parse_document(&html);
+        let Some(image) = document
+            .select(&img_selector)
+            .filter_map(|img| img.value().attr("src"))
+            .find(|src| src.contains("/pic/"))
+        else {
+            continue;
+        };
+        let page_url = Url::parse(&url)?;
+        let Ok(image_url) = page_url.join(image) else {
+            continue;
+        };
+        links.push(PdfLink {
+            url: image_url,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const CNJJWB_BASE: &str = "https://www.cnjjwb.com";
+
+/// 经济晚报：日期页给出各版块与文章列表；文章页含该版 PDF，按版去重合并。
+async fn cnjjwb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let index_url = format!(
+        "{CNJJWB_BASE}/index.php?s=szb&c=home&m=index&date={}-{}-{}",
+        date.format("%Y"),
+        date.month(),
+        date.day()
+    );
+    let Some(html) = fetch_html(client, &index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(&format!("{CNJJWB_BASE}/"))?;
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut links: Vec<PdfLink> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for chunk in html.split("<div class=\"page-title-item").skip(1) {
+        let Some(title) = chunk
+            .split("class=\"ellipsis title-text\"><a")
+            .nth(1)
+            .and_then(|rest| rest.split('>').nth(1))
+            .and_then(|rest| rest.split('<').next())
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        let Some(href) = chunk
+            .split("<a")
+            .skip(1)
+            .filter_map(|part| part.split("href=\"").nth(1))
+            .map(|rest| rest.split('"').next().unwrap_or(""))
+            .find(|href| href.contains("szb_content"))
+        else {
+            continue;
+        };
+        let article_url = base.join(&href.replace("&amp;", "&"))?;
+        let Some(article_html) = fetch_html(client, article_url.as_str()).await? else {
+            continue;
+        };
+        let mut pdf = None;
+        for piece in article_html.split("href=\"").skip(1) {
+            let candidate = piece.split('"').next().unwrap_or("");
+            if candidate.ends_with(".pdf") {
+                pdf = Some(candidate);
+                break;
+            }
+        }
+        let Some(pdf) = pdf else {
+            continue;
+        };
+        let pdf_url = article_url.join(pdf)?;
+        if !seen.insert(pdf_url.to_string()) {
+            continue;
+        }
+        let mut titles: Vec<String> = Vec::new();
+        let list_part = chunk.split("title-list").nth(1).unwrap_or("");
+        for anchor in Html::parse_fragment(list_part).select(&anchor_selector) {
+            let text = anchor
+                .text()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !text.is_empty() && !titles.contains(&text) {
+                titles.push(text);
+            }
+        }
+        links.push(PdfLink {
+            url: pdf_url,
+            section_title: title,
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const SRB_BASE: &str = "http://paper.srxww.com/pc/column";
+
+/// 上饶日报：方正 node，PDF 地址为页面纯文本。
+async fn srb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let index_url = format!("{SRB_BASE}/{}/{:02}/node_01.html", date.format("%Y%m"), date.day());
+    let Some(html) = fetch_html(client, &index_url).await? else {
+        return Ok(None);
+    };
+    let base = Url::parse(&index_url)?;
+    let mut nodes: Vec<Url> = node_urls(&base, &html)?;
+    nodes.sort_by_key(|url| node_number(url));
+    let mut links: Vec<PdfLink> = Vec::new();
+    for (ordinal, node) in nodes.iter().enumerate() {
+        let Some(page_html) = fetch_html(client, node.as_str()).await? else {
+            continue;
+        };
+        let mut pdfs: Vec<Url> = Vec::new();
+        for chunk in page_html.split("../../att/").skip(1) {
+            let name = chunk.split(['"', '<', ' ']).next().unwrap_or("");
+            if !name.ends_with(".pdf") {
+                continue;
+            }
+            if let Ok(url) = node.join(&format!("../../../att/{name}")) {
+                if !pdfs.contains(&url) {
+                    pdfs.push(url);
+                }
+            }
+        }
+        if pdfs.is_empty() {
+            continue;
+        }
+        let pdf = pdfs.get(ordinal).cloned().unwrap_or_else(|| pdfs[0].clone());
+        links.push(PdfLink {
+            url: pdf,
+            section_title: clean_title(&page_html, ordinal),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const XYWB_BASE: &str = "https://xywb.jjxw.cn/publish/xywb147/html";
+
+/// 浔阳晚报：sec 页面列出各版，版面图为 package 路径（PDF 需登录）。
+async fn xywb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("{XYWB_BASE}/{}/{:02}", date.format("%Y-%m"), date.day());
+    let first_url = format!("{base}/sec_000001.html");
+    let Some(html) = fetch_html(client, &first_url).await? else {
+        return Ok(None);
+    };
+    let mut secs: Vec<u32> = html
+        .split("sec_")
+        .skip(1)
+        .filter_map(|chunk| chunk.split('.').next().and_then(|value| value.parse().ok()))
+        .collect();
+    secs.sort_unstable();
+    secs.dedup();
+    let mut links: Vec<PdfLink> = Vec::new();
+    for number in secs {
+        let url = format!("{base}/sec_{number:06}.html");
+        let Some(page_html) = fetch_html(client, &url).await? else {
+            continue;
+        };
+        let mut image = None;
+        for chunk in page_html.split("src=\"").skip(1) {
+            let source = chunk.split('"').next().unwrap_or("");
+            if source.starts_with("/./package/") && source.ends_with(".jpg") {
+                image = Some(source.replacen("/./", "/", 1));
+                break;
+            }
+        }
+        let Some(image) = image else {
+            continue;
+        };
+        let Ok(url) = Url::parse(&format!("https://xywb.jjxw.cn{image}")) else {
+            continue;
+        };
+        links.push(PdfLink {
+            url,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const KF_BASE: &str = "https://epaper.kf.cn";
+
+/// 开封日报/汴梁晚报：data.js 给出各版图片、版名与文章标题。
+async fn kf_pages(
+    client: &Client,
+    date: NaiveDate,
+    paper: &str,
+) -> Result<Option<Vec<PdfLink>>> {
+    let url = format!(
+        "{KF_BASE}/paper/{paper}/{}/data.js",
+        date.format("%Y-%m-%d")
+    );
+    let Some(text) = fetch_html(client, &url).await? else {
+        return Ok(None);
+    };
+    let (Some(start), Some(end)) = (text.find('['), text.rfind(']')) else {
+        return Ok(None);
+    };
+    if end <= start {
+        return Ok(None);
+    }
+    let json: Value = serde_json::from_str(&text[start..=end]).unwrap_or(Value::Null);
+    let base = Url::parse(&format!("{KF_BASE}/"))?;
+    let mut links: Vec<PdfLink> = Vec::new();
+    for page in json.as_array().into_iter().flatten() {
+        let Some(image) = page["imgSrc"].as_str() else {
+            continue;
+        };
+        let Ok(url) = base.join(image) else {
+            continue;
+        };
+        let mut titles: Vec<String> = Vec::new();
+        if let Some(areas) = page["areaList"].as_array() {
+            for area in areas {
+                if let Some(title) = area["title"].as_str() {
+                    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                    if !title.is_empty() && !titles.contains(&title) {
+                        titles.push(title);
+                    }
+                }
+            }
+        }
+        let label = page["catalog"].as_str().unwrap_or("").trim();
+        links.push(PdfLink {
+            url,
+            section_title: if label.is_empty() { "版面".to_owned() } else { label.to_owned() },
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+/// 十堰日报/十堰晚报：首页版面导航给出各版链接，版面页含 PDF（缺失时整版图）与新闻标题。
+async fn shiyan_pages(
+    client: &Client,
+    date: NaiveDate,
+    paper: &str,
+) -> Result<Option<Vec<PdfLink>>> {
+    let origin = format!("https://{paper}.10yan.com");
+    let stamp = date.format("%Y%m%d").to_string();
+    let home_url = format!("{origin}/?DateChange={stamp}");
+    let Some(html) = fetch_html(client, &home_url).await? else {
+        return Ok(None);
+    };
+    let Some(nav_start) = html.find("id=bmdh_txt") else {
+        return Ok(None);
+    };
+    let nav = &html[nav_start..];
+    let nav_end = nav.find("</div>").unwrap_or(nav.len());
+    let nav = &nav[..nav_end];
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let site = Url::parse(&format!("{origin}/"))?;
+    let mut links: Vec<PdfLink> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for anchor in Html::parse_fragment(nav).select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(code) = href.split("PageChange=").nth(1).map(str::to_owned) else {
+            continue;
+        };
+        if !seen.insert(code.clone()) {
+            continue;
+        }
+        let page_url = site.join(href)?;
+        let Some(page_html) = fetch_html(client, page_url.as_str()).await? else {
+            continue;
+        };
+        let mut pdf = None;
+        for chunk in page_html.split("href=\"").skip(1) {
+            let candidate = chunk.split('"').next().unwrap_or("");
+            if candidate.ends_with(".pdf") {
+                pdf = Some(candidate.to_owned());
+                break;
+            }
+        }
+        let pdf_url = match pdf {
+            Some(pdf) => page_url.join(&pdf)?,
+            None => Url::parse(&format!(
+                "{origin}/uploadfiles/{paper}/{stamp}/{stamp}{code}.pdf"
+            ))?,
+        };
+        let accessible = client
+            .head(pdf_url.clone())
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .send()
+            .await
+            .map(|response| response.status().is_success())
+            .unwrap_or(false);
+        let resource = if accessible {
+            pdf_url
+        } else {
+            // 个别版面的 PDF 缺失，回退整版图。
+            let mut image = None;
+            for chunk in page_html.split("src=\"").skip(1) {
+                let candidate = chunk.split('"').next().unwrap_or("");
+                if candidate.contains("/uploadfiles/") && candidate.contains("Z_") {
+                    image = Some(candidate.to_owned());
+                    break;
+                }
+            }
+            let Some(image) = image else {
+                continue;
+            };
+            page_url.join(&image)?
+        };
+        let label = anchor
+            .text()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let mut titles: Vec<String> = Vec::new();
+        if let Some(main_start) = page_html.find("id=\"main0\"") {
+            let main = &page_html[main_start..];
+            let main_end = main.find("</div>").unwrap_or(main.len());
+            for item in Html::parse_fragment(&main[..main_end]).select(&anchor_selector) {
+                let title = item
+                    .text()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if !title.is_empty() && !titles.contains(&title) {
+                    titles.push(title);
+                }
+            }
+        }
+        links.push(PdfLink {
+            url: resource,
+            section_title: label,
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const SHANWEI_BASE: &str = "http://epaper.shanweinews.net";
+const SHANWEI_SITE: &str = "2A90839E2034DF53854DA912D5496033";
+
+/// 汕尾日报：查看器 cookie → 日期查期号 → 版面列表（版名与版面图）。
+async fn shanwei_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let viewer = format!(
+        "{SHANWEI_BASE}/u/res/skin/epaper/htm/szb.html?siteid={SHANWEI_SITE}"
+    );
+    let response = client
+        .get(&viewer)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .with_context(|| format!("requesting {viewer}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    // 保留 WAF 会话 cookie，后续接口需要。
+    let mut cookies: Vec<String> = Vec::new();
+    for value in response.headers().get_all(reqwest::header::SET_COOKIE) {
+        if let Ok(text) = value.to_str() {
+            if let Some(pair) = text.split(';').next() {
+                if !pair.trim().is_empty() {
+                    cookies.push(pair.trim().to_owned());
+                }
+            }
+        }
+    }
+    let cookie = cookies.join("; ");
+    let day = date.format("%Y-%m-%d").to_string();
+    let issue_url = format!("{SHANWEI_BASE}/u/epaper/issue/{SHANWEI_SITE}/ajaxList?issue");
+    let response = client
+        .post(&issue_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .header("X-Requested-With", "XMLHttpRequest")
+        .header("Referer", &viewer)
+        .header(reqwest::header::COOKIE, &cookie)
+        .form(&[("issue_time", day.as_str()), ("issueid", "")])
+        .send()
+        .await
+        .with_context(|| format!("requesting {issue_url}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let issue: Value = serde_json::from_str(&response.text().await?).unwrap_or(Value::Null);
+    let issue_id = issue["ISSUE_ID"].as_str().unwrap_or("");
+    if issue_id.is_empty() || issue_id == "0" {
+        return Ok(None);
+    }
+    let pages_url = format!("{SHANWEI_BASE}/u/epaper/page/{issue_id}/ajaxList?pages=");
+    let response = client
+        .post(&pages_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .header("X-Requested-With", "XMLHttpRequest")
+        .header("Referer", &viewer)
+        .header(reqwest::header::COOKIE, &cookie)
+        .send()
+        .await
+        .with_context(|| format!("requesting {pages_url}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let entries: Value = serde_json::from_str(&response.text().await?).unwrap_or(Value::Null);
+    let mut ordered: Vec<(u32, PdfLink)> = Vec::new();
+    for entry in entries.as_array().into_iter().flatten() {
+        let location = entry["page_image_location"].as_str().unwrap_or("");
+        if location.is_empty() {
+            continue;
+        }
+        let number: u32 = entry["page_number"]
+            .as_str()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or((ordered.len() + 1) as u32);
+        let name = entry["page_name"].as_str().unwrap_or("").trim();
+        ordered.push((
+            number,
+            PdfLink {
+                url: Url::parse(&format!("{SHANWEI_BASE}{location}"))?,
+                section_title: if name.is_empty() {
+                    format!("第{number:02}版")
+                } else {
+                    name.to_owned()
+                },
+                news_titles: Vec::new(),
+            },
+        ));
+    }
+    ordered.sort_by_key(|entry| entry.0);
+    let links: Vec<_> = ordered.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const ZQSB_BASE: &str = "https://epaper.cs.com.cn/zgzqb/html";
+
+/// 中国证券报：nbs.D 版面页只链接下一版，按 A01、A02… 探测，每版取第 N 个 PDF。
+async fn zqsb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("{ZQSB_BASE}/{}/{:02}", date.format("%Y-%m"), date.day());
+    let mut links: Vec<PdfLink> = Vec::new();
+    let mut misses = 0;
+    for number in 1..=100u32 {
+        let url = format!("{base}/nbs.D110000zgzqb_A{number:02}.htm");
+        let Some(html) = fetch_html(client, &url).await? else {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        };
+        misses = 0;
+        let page_url = Url::parse(&url)?;
+        let mut pdfs: Vec<Url> = Vec::new();
+        for chunk in html.split("href=").skip(1) {
+            let raw = chunk
+                .trim_start_matches('"')
+                .split(['"', '>', ' '])
+                .next()
+                .unwrap_or("");
+            if !raw.ends_with(".pdf") {
+                continue;
+            }
+            if let Ok(candidate) = page_url.join(raw) {
+                if !pdfs.contains(&candidate) {
+                    pdfs.push(candidate);
+                }
+            }
+        }
+        if pdfs.is_empty() {
+            continue;
+        }
+        let index = (number as usize).saturating_sub(1);
+        let pdf = pdfs.get(index).cloned().unwrap_or_else(|| pdfs[0].clone());
+        links.push(PdfLink {
+            url: pdf,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const ZGZLB_BASE: &str = "https://zgzlb.183read.cc";
+
+/// 中国质量报（183read）：日期页给出各版 p 参数，版面页含整版图地址（需 Referer）。
+async fn zl_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let url = format!(
+        "{ZGZLB_BASE}/?y={}&m={:02}&d={:02}",
+        date.format("%Y"),
+        date.month(),
+        date.day()
+    );
+    let Some(html) = fetch_html(client, &url).await? else {
+        return Ok(None);
+    };
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let mut entries: Vec<(String, String, String)> = Vec::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        let Some(rest) = href.strip_prefix("/?id=") else {
+            continue;
+        };
+        let Some((media, page)) = rest.split_once("&p=") else {
+            continue;
+        };
+        if entries.iter().any(|(_, existing, _)| existing == page) {
+            continue;
+        }
+        let label = anchor.text().collect::<Vec<_>>().join(" ");
+        let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+        entries.push((media.to_owned(), page.to_owned(), label));
+    }
+    let mut links = Vec::new();
+    for (media, page, label) in entries {
+        let page_url = format!("{ZGZLB_BASE}/?id={media}&p={page}");
+        let Some(page_html) = fetch_html(client, &page_url).await? else {
+            continue;
+        };
+        // 优先 1800 宽的原图 webp（实际分辨率远高于目录里的整版 jpg），其次 jpg。
+        let mut image = None;
+        for chunk in page_html.split("https://images.183read.cc/").skip(1) {
+            let rest = chunk.split('"').next().unwrap_or("");
+            if rest.contains("/1800/") && rest.ends_with(".webp") {
+                image = Some(format!("https://images.183read.cc/{rest}"));
+                break;
+            }
+        }
+        if image.is_none() {
+            for chunk in page_html.split("https://images.183read.cc/").skip(1) {
+                let rest = chunk.split('"').next().unwrap_or("");
+                if rest.contains("/image/") && rest.ends_with(".jpg") {
+                    image = Some(format!("https://images.183read.cc/{rest}"));
+                    break;
+                }
+            }
+        }
+        let image = image;
+        let Some(image) = image else {
+            continue;
+        };
+        let Ok(url) = Url::parse(&image) else {
+            continue;
+        };
+        // 本版文章标题：<a href="/art.html?id=…&p={page}&mid=…">标题</a>
+        let page_marker = format!("&p={page}&mid=");
+        let mut titles: Vec<String> = Vec::new();
+        for chunk in page_html.split("<a ").skip(1) {
+            let Some(href_start) = chunk.find("href=\"") else {
+                continue;
+            };
+            let href = chunk[href_start + 6..].split('"').next().unwrap_or("");
+            if !href.contains("/art.html") || !href.contains(&page_marker) {
+                continue;
+            }
+            let Some(text_start) = chunk.find('>') else {
+                continue;
+            };
+            let title = decode_html_title(chunk[text_start + 1..].split("</a>").next().unwrap_or(""));
+            if !title.is_empty() && !titles.contains(&title) {
+                titles.push(title);
+            }
+        }
+        links.push(PdfLink {
+            url,
+            section_title: if label.is_empty() {
+                format!("第{:02}版", links.len() + 1)
+            } else {
+                label
+            },
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+/// 求是：合并各页后只写目录书签（不写第 x 页，也没有二级书签）。
+async fn download_and_merge_qiushi(client: &Client, date: NaiveDate) -> Result<()> {
+    println!("Fetching 求是 pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links("求是", date, |day| qs_pages(client, day)).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    fs::create_dir_all(&output_dir).await?;
+    let files = download_image_pages(client, links, &output_dir, "qiushi", None).await?;
+    let output_path = output_dir.join(format!("求是-{}.pdf", day.format("%Y%m%d")));
+    merge_pdfs_with(&files, &output_path, false)?;
+    println!("Merged PDF written to {}", output_path.display());
+    Ok(())
+}
+
+async fn download_and_merge_zgzlb(client: &Client, date: NaiveDate) -> Result<()> {
+    println!("Fetching 中国质量报 pages for {}", date.format("%Y-%m-%d"));
+    let (day, links) = recent_links("中国质量报", date, |day| zl_pages(client, day)).await?;
+    let output_dir = PathBuf::from(day.format("%Y%m%d").to_string());
+    fs::create_dir_all(&output_dir).await?;
+    let output_name = format!("中国质量报-{}.pdf", day.format("%Y%m%d"));
+    let referer = format!("{ZGZLB_BASE}/");
+    download_and_merge_images(client, links, &output_dir, output_name, "zgzlb", Some(&referer)).await
+}
+
+const NSHW_BASE: &str = "http://ep.chinanshw.cn";
+
+/// 中国农村信用合作报：按版号探测 /content/{Y-M}/{D}/{N}，每版有整版图与 PDF（优先 PDF）。
+async fn nshw_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("{NSHW_BASE}/content/{}/{:02}", date.format("%Y-%m"), date.day());
+    let mut links: Vec<PdfLink> = Vec::new();
+    let mut misses = 0;
+    for number in 1..=50u32 {
+        let url = format!("{base}/{number}");
+        let response = client
+            .get(&url)
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .send()
+            .await
+            .with_context(|| format!("requesting {url}"))?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        }
+        let Ok(bytes) = response.bytes().await else {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        };
+        if bytes.len() < 100 {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        }
+        misses = 0;
+        let (html, _, _) = encoding_rs::GBK.decode(&bytes);
+        let title = html
+            .split_once("<title>")
+            .and_then(|(_, rest)| rest.split_once("</title>"))
+            .map(|(title, _)| title.trim().to_owned())
+            .unwrap_or_default();
+        let label = title
+            .split_once('版')
+            .and_then(|(number_text, rest)| {
+                let digits: String = number_text
+                    .chars()
+                    .rev()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                digits
+                    .parse::<u32>()
+                    .ok()
+                    .map(|value| {
+                        let name = rest
+                            .trim_start_matches(['：', ':', '_'])
+                            .split(['_', '<'])
+                            .next()
+                            .unwrap_or("")
+                            .trim();
+                        format!("{value:02} {name}").trim().to_owned()
+                    })
+            })
+            .map(|label| label.trim().to_owned())
+            .unwrap_or_else(|| format!("第{number:02}版"));
+        let mut image = None;
+        for chunk in html.split("src=\"").skip(1) {
+            let candidate = chunk.split('"').next().unwrap_or("");
+            if candidate.starts_with("/Img/") && candidate.contains(".jpg") {
+                image = Some(candidate.split('?').next().unwrap_or(candidate).to_owned());
+                break;
+            }
+        }
+        let Some(image) = image else {
+            break;
+        };
+        let mut pdfs: Vec<String> = Vec::new();
+        for chunk in html.split("/Img/").skip(1) {
+            let rest = chunk
+                .split(|c: char| c == '"' || c == '\'' || c == ')' || c == ' ')
+                .next()
+                .unwrap_or("");
+            if rest.ends_with(".pdf") {
+                let candidate = format!("/Img/{rest}");
+                if !pdfs.contains(&candidate) {
+                    pdfs.push(candidate);
+                }
+            }
+        }
+        let index = (number as usize).saturating_sub(1);
+        let resource = pdfs
+            .get(index)
+            .cloned()
+            .or_else(|| pdfs.first().cloned())
+            .unwrap_or(image);
+        let Ok(url) = Url::parse(&format!("{NSHW_BASE}{resource}")) else {
+            continue;
+        };
+        let anchor_selector =
+            Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+        let page_document = Html::parse_document(&html);
+        let mut titles: Vec<String> = Vec::new();
+        for anchor in page_document.select(&anchor_selector) {
+            let Some(href) = anchor.value().attr("href") else {
+                continue;
+            };
+            let stem = href.rsplit('/').next().unwrap_or("").trim_end_matches(".html");
+            if stem.len() != 6 || !stem.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            let title = decode_html_title(&anchor.text().collect::<Vec<_>>().join(" "));
+            if !title.is_empty() && !titles.contains(&title) {
+                titles.push(title);
+            }
+        }
+        links.push(PdfLink {
+            url,
+            section_title: label,
+            news_titles: titles,
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const QS_API: &str = "https://www.founderfx.cn/web/ebook";
+const QS_ALBUM: u64 = 1731;
+
+/// 求是：专辑列出各期，按日期取电子刊；版面图来自 img2，catalog 为文章目录。
+async fn qs_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let album_url = format!("{QS_API}/getAlbumById?id={QS_ALBUM}");
+    let Some(album_text) = fetch_html(client, &album_url).await? else {
+        eprintln!("DEBUG qs: album fetch failed {album_url}");
+        return Ok(None);
+    };
+    let album: Value = serde_json::from_str(&album_text).unwrap_or(Value::Null);
+    let mut issue_id = None;
+    let mut catalog: Value = Value::Null;
+    for entry in album["data"]["ebookList"].as_array().into_iter().flatten() {
+        let millis = entry["publishDate"]
+            .as_i64()
+            .or_else(|| entry["publishDate"].as_str().and_then(|value| value.parse().ok()));
+        let Some(millis) = millis else {
+            continue;
+        };
+        let seconds = millis / 1000 + 8 * 3600;
+        let matches = chrono::DateTime::from_timestamp(seconds, 0)
+            .map(|when| when.date_naive() == date)
+            .unwrap_or(false);
+        if matches {
+            issue_id = entry["id"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| entry["id"].as_i64().map(|value| value.to_string()));
+            catalog = match &entry["catalog"] {
+                Value::String(text) => serde_json::from_str(text).unwrap_or(Value::Null),
+                value => value.clone(),
+            };
+            break;
+        }
+    }
+    let Some(issue_id) = issue_id else {
+        return Ok(None);
+    };
+    let mut labels: HashMap<u32, Vec<String>> = HashMap::new();
+    for entry in catalog["catalogList"].as_array().into_iter().flatten() {
+        let Some(page) = entry["page"].as_u64() else {
+            continue;
+        };
+        let label = entry["label"].as_str().unwrap_or("");
+        let label = label.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !label.is_empty() {
+            labels.entry(page as u32).or_default().push(label);
+        }
+    }
+    let dayang_url = format!("{QS_API}/epaper/getDaYangByEpaperId?id={issue_id}&module=ebook");
+    let Some(dayang_text) = fetch_html(client, &dayang_url).await? else {
+        eprintln!("DEBUG qs: dayang fetch failed {dayang_url}");
+        return Ok(None);
+    };
+    eprintln!("DEBUG qs: issue={issue_id} dayang_len={}", dayang_text.len());
+    let dayang: Value = serde_json::from_str(&dayang_text).unwrap_or(Value::Null);
+    let mut entries: Vec<(u32, PdfLink)> = Vec::new();
+    for entry in dayang["data"].as_array().into_iter().flatten() {
+        let number = entry["pageNo"]
+            .as_u64()
+            .map(|value| value as u32)
+            .or_else(|| entry["pageNo"].as_str().and_then(|value| value.parse().ok()))
+            .unwrap_or(0);
+        let Some(pic) = entry["picFile"].as_str().filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        let image = if pic.starts_with("http") {
+            pic.to_owned()
+        } else {
+            format!("https:{pic}")
+        };
+        let Ok(url) = Url::parse(&image) else {
+            continue;
+        };
+        entries.push((
+            number,
+            PdfLink {
+                url,
+                section_title: format!("第{number:02}页"),
+                news_titles: labels.get(&number).cloned().unwrap_or_default(),
+            },
+        ));
+    }
+    entries.sort_by_key(|entry| entry.0);
+    let links: Vec<_> = entries.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+/// 中国政府采购报/中国财经报（IP 站）：getSZBDate 确认期次，findBmMenu 给出各版，
+/// getBmDetail 给出文章标题（部分刊物返回空）。
+async fn reader_ip_pages(
+    client: &Client,
+    date: NaiveDate,
+    origin: &str,
+    epaper: &str,
+) -> Result<Option<Vec<PdfLink>>> {
+    let stamp = date.format("%Y%m%d").to_string();
+    let slash = date.format("%Y/%m/%d").to_string();
+    let month = date.format("%Y-%m").to_string();
+    let dates_url = format!("{origin}/reader/layout/getSZBDate.do");
+    let response = client
+        .post(&dates_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .form(&[("sj", month.as_str())])
+        .send()
+        .await
+        .with_context(|| format!("requesting {dates_url}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let dates: Value = serde_json::from_str(&response.text().await?).unwrap_or(Value::Null);
+    let has_date = dates
+        .as_array()
+        .map(|items| items.iter().any(|value| value.as_str() == Some(slash.as_str())))
+        .unwrap_or(false);
+    if !has_date {
+        return Ok(None);
+    }
+    let menu_url = format!("{origin}/reader/layout/findBmMenu.do");
+    let response = client
+        .post(&menu_url)
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .form(&[("docPubTime", stamp.as_str())])
+        .send()
+        .await
+        .with_context(|| format!("requesting {menu_url}"))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let menu: Value = serde_json::from_str(&response.text().await?).unwrap_or(Value::Null);
+    let Some(entries) = menu.as_array() else {
+        return Ok(None);
+    };
+    let detail_url = format!("{origin}/reader/layout/getBmDetail.do");
+    let mut links: Vec<PdfLink> = Vec::new();
+    for entry in entries {
+        let bc = entry["BC"].as_str().unwrap_or("").trim();
+        let pdf = entry["PDPATH"].as_str().unwrap_or("").trim();
+        let image = entry["BM_JPG_URL"]["JPPATH_ZT"]
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .or_else(|| entry["BM_JPG_URL"]["JPPATH_BZT"].as_str())
+            .or_else(|| entry["JPPATH"].as_str())
+            .unwrap_or("")
+            .trim();
+        if bc.is_empty() || (pdf.is_empty() && image.is_empty()) {
+            continue;
+        }
+        let response = client
+            .post(&detail_url)
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .form(&[("bc", bc.to_owned()), ("docpubtime", slash.clone())])
+            .send()
+            .await
+            .with_context(|| format!("requesting {detail_url}"))?;
+        let mut titles: Vec<String> = Vec::new();
+        if response.status().is_success() {
+            let text = response.text().await?;
+            if let Ok(detail) = serde_json::from_str::<Value>(&text) {
+                for item in detail.as_array().into_iter().flatten() {
+                    if let Some(title) = item["DOCTITLE"].as_str() {
+                        let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                        if !title.is_empty() && !titles.contains(&title) {
+                            titles.push(title);
+                        }
+                    }
+                }
+            }
+        }
+        let resource = if pdf.is_empty() { image } else { pdf };
+        let Ok(url) = Url::parse(&format!("{origin}/{epaper}/{resource}")) else {
+            continue;
+        };
+        links.push(PdfLink {
+            url,
+            section_title: bc.to_owned(),
             news_titles: titles,
         });
     }
@@ -5065,6 +6568,16 @@ async fn bz_platform_pages(
     base: &str,
     fallback: Option<&str>,
 ) -> Result<Option<Vec<PdfLink>>> {
+    bz_platform_pages_for(client, date, base, fallback, 1).await
+}
+
+async fn bz_platform_pages_for(
+    client: &Client,
+    date: NaiveDate,
+    base: &str,
+    fallback: Option<&str>,
+    column_id: u64,
+) -> Result<Option<Vec<PdfLink>>> {
     // 方正 bz 平台（中国中医药报、中华合作时报、中国自然资源报）：
     // 游客登录后按日期查询版面与文章；接口不可用时用 fallback 模板逐版探测。
     let now = chrono::Local::now().timestamp_millis();
@@ -5099,7 +6612,7 @@ async fn bz_platform_pages(
         "from": 0,
         "size": 999,
         "query": {"bool": {"must": [
-            {"term": {"columns.id": 1}},
+            {"term": {"columns.id": column_id}},
             {"term": {"bzDate_date_sore": target}},
         ]}},
         "sort": [{"pageIndex_int_sore": {"order": "asc"}}],
@@ -5121,7 +6634,7 @@ async fn bz_platform_pages(
                     "from": 0,
                     "size": 999,
                     "query": {"bool": {"must": [
-                        {"term": {"columns.id": 1}},
+                        {"term": {"columns.id": column_id}},
                         {"term": {"pageId_no_analyzer_sore": page_id}},
                     ]}},
                     "sort": [{"articleIndex_int_sore": {"order": "asc"}}],
@@ -5215,6 +6728,10 @@ async fn zgzyyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<Pdf
     bz_platform_pages(client, date, "https://paper.cntcm.com.cn", Some(&fallback)).await
 }
 
+async fn zgnz_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    bz_platform_pages_for(client, date, "http://szb.zh-hz.com", None, 2).await
+}
+
 async fn zhhz_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
     bz_platform_pages(client, date, "http://szb.zh-hz.com", None).await
 }
@@ -5225,6 +6742,10 @@ async fn zrzyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfL
 
 async fn hcwb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
     bz_platform_pages(client, date, "http://szbh5.hcwang.cn", None).await
+}
+
+async fn zgkyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    bz_platform_pages(client, date, "https://szb.zgkyb.com", None).await
 }
 
 const ZZRS_BASE: &str = "https://www.zuzhirenshi.com";
@@ -6908,12 +8429,6 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
-        code: "sxrb", name: "山西日报", prefix: "sxrb",
-        template: "https://epaper.sxrb.com/sxrb/pc/column/{stamp}/col01.html",
-        resource: EditionResource::Image, marker: Some("/pc/pic/"),
-        strip_suffixes: &[], skip_suffixes: &["_m.jpg", "_s.jpg"], sort_nodes: true, single_page: true,
-    },
-    NodePaper {
         code: "sxrb_sn", name: "陕西日报", prefix: "sxrb_sn",
         template: "https://esb.sxdaily.com.cn/pc/layout/{stamp}/node_01.html",
         resource: EditionResource::Image, marker: Some("/pc/pic/"),
@@ -7442,6 +8957,12 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
+        code: "xywb_xy", name: "襄阳晚报", prefix: "xywb_xy",
+        template: "https://xywb.hj.cn/pc/col/{stamp}/index.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
         code: "cdm", name: "China Daily", prefix: "cdm",
         template: "https://mobile.chinadaily.com.cn/html5/{ym}/{day}/node_1.htm",
         resource: EditionResource::Image, marker: Some("/resfile/"),
@@ -7520,6 +9041,12 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
+        code: "eswb", name: "恩施晚报", prefix: "eswb",
+        template: "https://szb.enshi.cn/eswb/column/{stamp}/index.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
         code: "hxdsb_fj", name: "海峡都市报", prefix: "hxdsb_fj",
         template: "https://hxdsb.fjdaily.com/pc/col/{stamp}/index.html",
         resource: EditionResource::Image, marker: Some("/pic/"),
@@ -7556,6 +9083,12 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
+        code: "lzwb_gx", name: "柳州晚报", prefix: "lzwb_gx",
+        template: "https://nginx-lzrm.lzdaily.com.cn/lzrm/epaper/lzwb/pc/column/{stamp}/col01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
         code: "gzzrb", name: "甘孜日报", prefix: "gzzrb",
         template: "http://paper.kbcmw.com/pc/{stamp}/node_01.html",
         resource: EditionResource::Pdf, marker: None,
@@ -7570,12 +9103,6 @@ const NODE_PAPERS: &[NodePaper] = &[
     NodePaper {
         code: "zyrb_gs", name: "张掖日报", prefix: "zyrb_gs",
         template: "http://www.gs-zy.com/{stamp}/node_ZYRB01.html",
-        resource: EditionResource::Pdf, marker: None,
-        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
-    },
-    NodePaper {
-        code: "zgcjb", name: "中国财经报", prefix: "zgcjb",
-        template: "http://paper.ce.cn/pc/layout/{stamp}/node_01.html",
         resource: EditionResource::Pdf, marker: None,
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
@@ -7790,6 +9317,12 @@ const NODE_PAPERS: &[NodePaper] = &[
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
     NodePaper {
+        code: "jjwb", name: "京九晚报", prefix: "jjwb",
+        template: "https://epaper.sqrb.com.cn/jjwb/pc/col/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
         code: "fxb", name: "拂晓报", prefix: "fxb",
         template: "http://www.zgfxnews.com/mp/fxb/pc/layout/{stamp}/node_01.html",
         resource: EditionResource::Image, marker: Some("/pic/"),
@@ -7876,6 +9409,187 @@ const NODE_PAPERS: &[NodePaper] = &[
     NodePaper {
         code: "bzrb_sly", name: "巴音郭楞日报", prefix: "bzrb_sly",
         template: "https://rb-sly.loulannews.com/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "xzb_xt", name: "邢州报", prefix: "xzb_xt",
+        template: "http://xtrbs.xtxcm.com/epaper/ncwb/pc/col/{stamp}/col_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "dtwb", name: "大同晚报", prefix: "dtwb",
+        template: "http://epaper.dtnews.cn/dtwb/html/{ym}/{day}/node_1.htm",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "btrb_bt", name: "包头日报", prefix: "btrb_bt",
+        template: "https://btrb.baotounews.com.cn/paper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "btwb_bt", name: "包头晚报", prefix: "btwb_bt",
+        template: "https://btwb.baotounews.com.cn/paper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "xtrb", name: "邢州日报", prefix: "xtrb",
+        template: "http://xtrbs.xtxcm.com/epaper/xtrb/pc/col/{stamp}/col_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "cdrb_hb", name: "承德日报", prefix: "cdrb_hb",
+        template: "https://paper.hehechengde.cn/cdrb/pc/col/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "dqrb", name: "大庆日报", prefix: "dqrb",
+        template: "https://epaper.dqdaily.com/rb/pc/layout/{stamp}/node_1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "dqwb", name: "大庆晚报", prefix: "dqwb",
+        template: "https://epaper.dqdaily.com/wb/pad/layout/{stamp}/node_1.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+
+    NodePaper {
+        code: "strb", name: "汕头日报", prefix: "strb",
+        template: "https://strbmob.strtv.cn/col/{stamp}/col01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "tqqnb", name: "特区青年报", prefix: "tqqnb",
+        template: "https://strbmob.strtv.cn/qnbmob/col/{stamp}/col01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "yzwb_yz", name: "扬州晚报", prefix: "yzwb_yz",
+        template: "http://www.yznews.com.cn/yzwb2/pc/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Image, marker: Some("/pic/"),
+        strip_suffixes: &[".1", ".2"], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "ymwb", name: "沂蒙晚报", prefix: "ymwb",
+        template: "https://ymwb.langya.cn/paper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "xss", name: "新苏商", prefix: "xss",
+        template: "http://xinsushang.xhby.net/pc/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "yinchao", name: "银潮", prefix: "yinchao",
+        template: "https://yc.xhby.net/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "hrsk", name: "华人时刊", prefix: "hrsk",
+        template: "http://hrsk.xhby.net/pc/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "hdrb", name: "邯郸日报", prefix: "hdrb",
+        template: "https://szb.handannews.com.cn/rbpaper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "hdwb", name: "邯郸晚报", prefix: "hdwb",
+        template: "https://szb.handannews.com.cn/wbpaper/pc/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "zzwb_sd", name: "枣庄晚报", prefix: "zzwb_sd",
+        template: "http://www.zzrbw.com/zzwbPaper/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "zkrb", name: "周口日报", prefix: "zkrb",
+        template: "http://epaper.zhld.com/zkrb/{ym}/{day}/node_1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "zkwb", name: "周口晚报", prefix: "zkwb",
+        template: "http://epaper.zhld.com/zkwb/{ym}/{day}/node_1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "szdaily", name: "shenzhenDaily", prefix: "szdaily",
+        template: "https://szdaily.sznews.com/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "gmxw", name: "光明新闻", prefix: "gmxw",
+        template: "https://gmxw.sznews.com/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "lhxw", name: "龙华新闻", prefix: "lhxw",
+        template: "https://lhxw.sznews.com/PC/layout/{stamp}/node_01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "szjy", name: "南方教育时报", prefix: "szjy",
+        template: "https://szjy.sznews.com/PC/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "barb", name: "宝安日报", prefix: "barb",
+        template: "https://barb.sznews.com/PC/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "mmwb", name: "茂名晚报", prefix: "mmwb",
+        template: "https://www.mm111.net/mmwb/{ym}/{day}/node_1.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "zjrb_zj", name: "镇江日报", prefix: "zjrb_zj",
+        template: "https://zjrb.jrzjapp.cn/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "jjwb_zj", name: "京江晚报", prefix: "jjwb_zj",
+        template: "https://jjwb.jrzjapp.cn/html/{ym}/{day}/node_1.htm?v=1",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "djwb", name: "大江晚报", prefix: "djwb",
+        template: "https://epaper.wuhunews.cn/pc/djwb/layout/{stamp}/node_A01.html",
+        resource: EditionResource::Pdf, marker: None,
+        strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
+    },
+    NodePaper {
+        code: "whrb_wuhu", name: "芜湖日报", prefix: "whrb_wuhu",
+        template: "https://epaper.wuhunews.cn/pc/whrb/layout/{stamp}/node_A01.html",
         resource: EditionResource::Pdf, marker: None,
         strip_suffixes: &[], skip_suffixes: &[], sort_nodes: true, single_page: false,
     },
@@ -8070,6 +9784,8 @@ const ISSUE_PAPERS: &[(&str, &str, &str, &str, EditionResource)] = &[
     ("fzrb", "法治日报", "fzrb", "http://epaper.legaldaily.com.cn/fzrb/content/{ymd}/IssueIndex.htm", EditionResource::Pdf),
     ("glrb", "桂林日报", "glrb", "https://epaper.guilinlife.com/glrbpc/glrb/{ymd}/IssueIndex.htm", EditionResource::Pdf),
     ("glwb", "桂林晚报", "glwb", "https://epaper.guilinlife.com/glwbpc/glwb/{ymd}/IssueIndex.htm", EditionResource::Pdf),
+    ("tsrb_ts", "天水日报", "tsrb", "http://dzb.tsrb.com.cn/epaper/tsrb/content/{ymd}/IssueIndex.htm", EditionResource::Image),
+    ("ylrb_yl", "伊犁日报", "ylrb", "https://www.ylxw.com.cn/epaper/ylrb/content/{ymd}/IssueIndex.htm", EditionResource::Image),
 ];
 
 async fn fetch_html(client: &Client, url: &str) -> Result<Option<String>> {
@@ -8103,7 +9819,7 @@ fn node_urls(base: &Url, html: &str) -> Result<Vec<Url>> {
             .next()
             .unwrap_or(href)
             .to_ascii_lowercase();
-        if !(path.contains("node") || path.contains("col")) {
+        if !(path.contains("node") || path.contains("col") || path.contains("nbs")) {
             continue;
         }
         if !(path.ends_with(".html") || path.ends_with(".htm")) {
@@ -8496,8 +10212,30 @@ async fn issue_index_pages(
                         }
                     }
                 }
-                let index = (number as usize).saturating_sub(1);
-                images.get(index).or_else(|| images.first()).cloned()
+                // 高清图 -B 通常以 <a href> 给出，而缩略图是 <img src>。
+                for anchor in page_document.select(&selector) {
+                    let Some(href) = anchor.value().attr("href") else {
+                        continue;
+                    };
+                    if !href.contains("/IMAGE/") {
+                        continue;
+                    }
+                    if let Ok(url) = url.join(href) {
+                        if !images.contains(&url) {
+                            images.push(url);
+                        }
+                    }
+                }
+                let page_marker = format!("/{number:02}/");
+                let big = images.iter().find(|url| {
+                    url.path().contains(&page_marker) && url.path().ends_with("-B.jpg")
+                });
+                if let Some(url) = big {
+                    Some(url.clone())
+                } else {
+                    let index = (number as usize).saturating_sub(1);
+                    images.get(index).or_else(|| images.first()).cloned()
+                }
             }
         };
         if let Some(resource_url) = resource_url {
@@ -8577,6 +10315,17 @@ async fn sichuan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<Pd
         }
     }
     titles.sort();
+    // 有 PDF 就一律用 PDF：版面页虽未给出 PDF 链接，但 /paperdata/scrb/{date}/{NN}.pdf 存在。
+    let pdf_available = match titles.first() {
+        Some((number, _)) => client
+            .head(format!("https://epaper.scdaily.cn/paperdata/scrb/{stamp}/{number:02}.pdf"))
+            .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+            .send()
+            .await
+            .map(|response| response.status().is_success())
+            .unwrap_or(false),
+        None => false,
+    };
     let mut pages = Vec::new();
     for (number, title) in titles {
         let page_url = base.join(&format!("v{number:02}.html"))?;
@@ -8584,30 +10333,52 @@ async fn sichuan_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<Pd
             continue;
         };
         let page_document = Html::parse_document(&page_html);
-        let Ok(image) = base.join(&format!("/paperdata/scrb/{stamp}/page_{number:02}.jpg")) else {
-            continue;
+        let resource = if pdf_available {
+            Url::parse(&format!("https://epaper.scdaily.cn/paperdata/scrb/{stamp}/{number:02}.pdf"))?
+        } else {
+            base.join(&format!("/paperdata/scrb/{stamp}/page_{number:02}.jpg"))?
         };
-        let mut news = Vec::new();
-        for anchor in page_document.select(&selector) {
-            let Some(href) = anchor.value().attr("href") else {
-                continue;
-            };
-            if !href.trim_end_matches(".html").ends_with(|c: char| c.is_ascii_digit()) {
-                continue;
-            }
-            let text = anchor
+        // 新闻标题取自 class="title_art" 的链接：title 属性 + 正文。
+        let art_selector = Selector::parse("a.title_art")
+            .map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+        let mut news: Vec<String> = Vec::new();
+        for anchor in page_document.select(&art_selector) {
+            let body = anchor
                 .text()
                 .collect::<String>()
                 .split_whitespace()
                 .collect::<Vec<_>>()
                 .join(" ");
-            if !text.is_empty() && !news.contains(&text) {
-                news.push(text);
+            let title = anchor
+                .value()
+                .attr("title")
+                .map(|title| decode_html_title(title))
+                .filter(|title| !title.is_empty())
+                .unwrap_or(body);
+            if !title.is_empty() && !news.contains(&title) {
+                news.push(title);
             }
         }
+        let heading_selector = Selector::parse("h1")
+            .map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+        let section = page_document
+            .select(&heading_selector)
+            .next()
+            .map(|heading| heading.text().collect::<Vec<_>>().join(" "))
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .map(|text| {
+                text.strip_prefix(&format!("第{number:02}版"))
+                    .map(|rest| rest.trim_start_matches(['：', ':']).trim().to_owned())
+                    .unwrap_or(text)
+            })
+            .filter(|section| !section.is_empty());
+        let section_title = match section {
+            Some(section) => format!("{number:02} {section}"),
+            None => title,
+        };
         pages.push(PdfLink {
-            url: image,
-            section_title: title,
+            url: resource,
+            section_title,
             news_titles: news,
         });
     }
@@ -8838,17 +10609,241 @@ async fn hxdsb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfL
 }
 
 async fn worker_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
-    let stamp = date.format("%Y%m%d").to_string();
-    probe_pages(
-        client,
-        &format!(
-            "https://www.workercn.cn/papers/grrb/{}/{}/{}/{{page}}/grrb{stamp}{{page}}.pdf",
-            date.format("%Y"),
-            date.format("%m"),
-            date.format("%d")
-        ),
-    )
-    .await
+    // 版面页 #pageUrl 列出全天各版 PDF，#pageTitle 列出本版文章标题。
+    let base = format!(
+        "https://www.workercn.cn/papers/grrb/{}/{}/{}",
+        date.format("%Y"),
+        date.format("%m"),
+        date.format("%d")
+    );
+    let first_url = format!("{base}/1/page.html");
+    let Some(html) = fetch_html(client, &first_url).await? else {
+        return Ok(None);
+    };
+    let base_url = Url::parse(&first_url)?;
+    let item_selector = Selector::parse("ul#pageUrl li").expect("valid selector");
+    let anchor_selector = Selector::parse("a").expect("valid selector");
+    let document = Html::parse_document(&html);
+    let mut editions: Vec<(String, Url, Option<Url>)> = Vec::new();
+    for item in document.select(&item_selector) {
+        let mut pdf = None;
+        let mut page = None;
+        for anchor in item.select(&anchor_selector) {
+            let Some(href) = anchor.value().attr("href") else {
+                continue;
+            };
+            let Ok(url) = base_url.join(href) else {
+                continue;
+            };
+            if href.to_ascii_lowercase().ends_with(".pdf") {
+                pdf = Some(url);
+            } else if href.ends_with("page.html") {
+                let label = anchor.text().collect::<String>().trim().to_string();
+                page = Some((url, label));
+            }
+        }
+        let Some(pdf) = pdf else {
+            continue;
+        };
+        if editions.iter().any(|(_, existing, _)| *existing == pdf) {
+            continue;
+        }
+        let (label, page_url) = match page {
+            Some((url, label)) if !label.is_empty() => (label, Some(url)),
+            _ => (format!("{:02}", editions.len() + 1), None),
+        };
+        editions.push((label.trim_end_matches('版').to_string(), pdf, page_url));
+    }
+    if editions.is_empty() {
+        let stamp = date.format("%Y%m%d").to_string();
+        return probe_pages(client, &format!("{base}/{{page}}/grrb{stamp}{{page}}.pdf")).await;
+    }
+    let title_selector = Selector::parse("ul#pageTitle a").expect("valid selector");
+    let mut pages = Vec::new();
+    for (index, (label, pdf, page_url)) in editions.into_iter().enumerate() {
+        let page_html = if index == 0 {
+            Some(html.clone())
+        } else if let Some(page_url) = page_url {
+            fetch_html(client, page_url.as_str()).await?
+        } else {
+            None
+        };
+        let mut news_titles: Vec<String> = Vec::new();
+        if let Some(page_html) = page_html {
+            let document = Html::parse_document(&page_html);
+            for anchor in document.select(&title_selector) {
+                let title = anchor.text().collect::<Vec<_>>().join(" ");
+                let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !title.is_empty() && !news_titles.contains(&title) {
+                    news_titles.push(title);
+                }
+            }
+        }
+        pages.push(PdfLink {
+            url: pdf,
+            section_title: format!("{label}版"),
+            news_titles,
+        });
+    }
+    Ok(Some(pages))
+}
+
+const WORKER_PUNCT: &str = "·•・（）()《》〈〉「」『』【】";
+
+struct WorkerHeaderText {
+    top: f64,
+    chars: Vec<(f64, f64, f64, String)>, // y、x、结束 x、文字
+}
+
+impl pdf_extract::OutputDev for WorkerHeaderText {
+    fn begin_page(
+        &mut self,
+        _page_num: u32,
+        media_box: &pdf_extract::MediaBox,
+        _art_box: Option<(f64, f64, f64, f64)>,
+    ) -> std::result::Result<(), pdf_extract::OutputError> {
+        self.top = media_box.ury;
+        Ok(())
+    }
+
+    fn end_page(&mut self) -> std::result::Result<(), pdf_extract::OutputError> {
+        Ok(())
+    }
+
+    fn output_character(
+        &mut self,
+        trm: &pdf_extract::Transform,
+        width: f64,
+        _spacing: f64,
+        _font_size: f64,
+        character: &str,
+    ) -> std::result::Result<(), pdf_extract::OutputError> {
+        if trm.m32 >= self.top - 150.0 {
+            self.chars
+                .push((trm.m32, trm.m31, trm.m31 + width, character.to_string()));
+        }
+        Ok(())
+    }
+
+    fn begin_word(&mut self) -> std::result::Result<(), pdf_extract::OutputError> {
+        Ok(())
+    }
+
+    fn end_word(&mut self) -> std::result::Result<(), pdf_extract::OutputError> {
+        Ok(())
+    }
+
+    fn end_line(&mut self) -> std::result::Result<(), pdf_extract::OutputError> {
+        Ok(())
+    }
+}
+
+fn worker_pdf_label(path: &Path) -> Option<String> {
+    // 网站 HTML 不提供版名，从首页 PDF 顶部报头文字中取。
+    let document = pdf_extract::Document::load(path).ok()?;
+    let mut header = WorkerHeaderText {
+        top: 0.0,
+        chars: Vec::new(),
+    };
+    pdf_extract::output_doc_page(&document, &mut header, 1).ok()?;
+    let mut chars = header.chars;
+    if chars.is_empty() {
+        return None;
+    }
+    chars.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    let mut lines: Vec<Vec<(f64, f64, f64, String)>> = Vec::new();
+    for item in chars {
+        match lines.last_mut() {
+            Some(line) if (line[0].0 - item.0).abs() <= 3.0 => line.push(item),
+            _ => lines.push(vec![item]),
+        }
+    }
+    let date_line = lines.iter().find(|line| {
+        let text: String = line.iter().map(|item| item.3.as_str()).collect();
+        (text.contains('年') && text.contains('月') && text.contains('日')) || text.contains("星期")
+    });
+    let mut line: Vec<(f64, f64, f64, String)> = match date_line {
+        Some(line) => line.clone(),
+        None => {
+            let top_y = lines.first()?.first()?.0;
+            lines
+                .iter()
+                .flatten()
+                .filter(|item| item.0 >= top_y - 15.0)
+                .cloned()
+                .collect()
+        }
+    };
+    line.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+    let mut entries: Vec<(f64, f64, String)> = Vec::new(); // x、结束 x、文字
+    for (_, x, end_x, text) in &line {
+        match entries.last_mut() {
+            Some((_, last_end, token)) if (*x - *last_end).abs() <= 20.0 => {
+                token.push_str(text);
+                *last_end = *end_x;
+            }
+            _ => entries.push((*x, *end_x, text.clone())),
+        }
+    }
+    let mut kept: Vec<String> = Vec::new();
+    let mut has_date = false;
+    let mut has_number = false;
+    let mut duty_x: Option<f64> = None;
+    for (x, _, text) in &entries {
+        if !text.is_empty()
+            && text.chars().count() <= 4
+            && text.chars().all(|c| c.is_ascii_digit())
+        {
+            has_number = true;
+            continue;
+        }
+        if text.contains('年')
+            || text.contains('月')
+            || text.contains('日')
+            || text.contains("星期")
+        {
+            has_date = true;
+            continue;
+        }
+        if text.contains("责任编辑") {
+            duty_x = Some(*x);
+            continue;
+        }
+        if let Some(duty) = duty_x {
+            if *x >= duty && *x - duty < 60.0 {
+                continue;
+            }
+        }
+        let lower = text.to_lowercase();
+        if lower.contains("mail")
+            || lower.contains('@')
+            || lower.contains(".com")
+            || lower.contains("http")
+        {
+            continue;
+        }
+        if text == "E" || text == "－" || text == "-" {
+            continue;
+        }
+        if text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+            || WORKER_PUNCT.contains(text.as_str())
+        {
+            kept.push(text.clone());
+        }
+    }
+    let label = kept.concat();
+    if label.is_empty()
+        || label.chars().count() > 14
+        || !(has_date || has_number)
+        || label.chars().any(|c| "，。！？；".contains(c))
+    {
+        return None;
+    }
+    Some(label)
 }
 
 async fn sxqnb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
@@ -10132,13 +12127,23 @@ async fn download_and_merge_jjjcb(client: &Client, date: NaiveDate) -> Result<()
     Ok(())
 }
 
-async fn ccrb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+async fn ccrb_pages(
+    client: &Client,
+    date: NaiveDate,
+    paper: &str,
+    suffix: &str,
+) -> Result<Option<Vec<PdfLink>>> {
     let url = format!(
-        "https://epaper.changchunews.cn/ccrb/column/{}/{:02}/col01.html",
+        "https://epaper.changchunews.cn/{paper}/column/{}/{:02}/col01{suffix}.html",
         date.format("%Y%m"),
         date.day()
     );
-    let Some(html) = fetch_html(client, &url).await? else {
+    h3_class_pages(client, &url).await
+}
+
+/// 方正 h3.h3Class + ul.ulClass 版面页：版名、每版 PDF 与文章标题。
+async fn h3_class_pages(client: &Client, url: &str) -> Result<Option<Vec<PdfLink>>> {
+    let Some(html) = fetch_html(client, url).await? else {
         return Ok(None);
     };
     let document = Html::parse_document(&html);
@@ -10155,12 +12160,17 @@ async fn ccrb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
         let Ok(url) = Url::parse(pdf) else {
             continue;
         };
-        let title = heading
+        let text = heading
             .text()
             .collect::<String>()
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
+        // "01B版：封面" -> "01B 封面"
+        let title = match text.split_once("版：") {
+            Some((number, name)) => format!("{} {}", number.trim(), name.trim()),
+            None => text,
+        };
         let mut news_titles = Vec::new();
         for anchor in list.select(&link_selector) {
             let news = anchor
@@ -10183,7 +12193,24 @@ async fn ccrb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLi
 }
 
 async fn download_and_merge_ccrb(client: &Client, date: NaiveDate) -> Result<()> {
-    download_and_merge_pdf(client, date, "长春日报", |day| ccrb_pages(client, day)).await
+    download_and_merge_pdf(client, date, "长春日报", |day| ccrb_pages(client, day, "ccrb", "")).await
+}
+
+/// 随州日报：col01 页列出全部版面的 PDF 与文章标题。
+async fn suizhou_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    h3_class_pages(
+        client,
+        &format!(
+            "https://epaper.suiw.cn/column/{}/{:02}/col01.html",
+            date.format("%Y%m"),
+            date.day()
+        ),
+    )
+    .await
+}
+
+async fn download_and_merge_ccwb(client: &Client, date: NaiveDate) -> Result<()> {
+    download_and_merge_pdf(client, date, "长春晚报", |day| ccrb_pages(client, day, "ccwb", "B")).await
 }
 
 const CDRB_API: &str = "https://epaperprod.cdrb.com.cn/epaper_data_server/api/tourist/article/";
@@ -11166,6 +13193,296 @@ async fn zgsyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfL
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     let links: Vec<_> = entries.into_iter().map(|(_, link)| link).collect();
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const JYB_SITE: &str = "https://paper.jyb.cn";
+const JYB_BASE: &str = "https://paper.jyb.cn/zgjyb";
+
+/// 中国教育报的 ASP.NET 会话 cookie（top.aspx 下发）；整版图请求需要它。
+async fn jyb_session_cookie(client: &Client) -> Result<Option<String>> {
+    let response = client
+        .get(format!("{JYB_SITE}/common/top.aspx"))
+        .header(reqwest::header::USER_AGENT, BROWSER_USER_AGENT)
+        .send()
+        .await
+        .context("requesting 中国教育报 session")?;
+    let mut cookie = String::new();
+    for value in response.headers().get_all(reqwest::header::SET_COOKIE) {
+        let Ok(value) = value.to_str() else {
+            continue;
+        };
+        let Some(pair) = value.split(';').next() else {
+            continue;
+        };
+        if !cookie.is_empty() {
+            cookie.push_str("; ");
+        }
+        cookie.push_str(pair.trim());
+    }
+    Ok(if cookie.is_empty() { None } else { Some(cookie) })
+}
+
+/// 中国教育报：版面页列出全部版面，整版图为 resfile/{ym}/{day}/{版}/zgjyb-{stamp}-{版}.jpg。
+/// 站点只提供旧式 TLS 套件，且对连续请求限速，因此逐版请求。
+async fn zgjyb_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let index = format!("{JYB_BASE}/html/{}/node_1.htm?v=1", date.format("%Y-%m/%d"));
+    let Some(html) = fetch_html(client, &index).await? else {
+        return Ok(None);
+    };
+    let Some(cookie) = jyb_session_cookie(client).await? else {
+        return Ok(None);
+    };
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&html);
+    let index_url = Url::parse(&index)?;
+    let mut editions: Vec<(u32, Url)> = Vec::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        if !href.starts_with("node_") || !href.ends_with(".htm") {
+            continue;
+        }
+        let text = anchor.text().collect::<String>();
+        let text = text.trim();
+        let Some(rest) = text.strip_prefix('第') else {
+            continue;
+        };
+        let Some((number, _)) = rest.split_once('版') else {
+            continue;
+        };
+        let Ok(number) = number.trim().parse::<u32>() else {
+            continue;
+        };
+        if editions.iter().any(|(existing, _)| *existing == number) {
+            continue;
+        }
+        let Ok(node_url) = index_url.join(href) else {
+            continue;
+        };
+        editions.push((number, node_url));
+    }
+    editions.sort();
+    let stamp = date.format("%Y%m%d").to_string();
+    let mut links = Vec::new();
+    for (number, node_url) in editions {
+        let url = format!(
+            "{JYB_BASE}/resfile/{}/{}/{number:02}/zgjyb-{stamp}-{number:03}.jpg",
+            date.format("%Y-%m"),
+            date.format("%d"),
+        );
+        let response = client
+            .get(&url)
+            .header(reqwest::header::RANGE, "bytes=0-0")
+            .header(reqwest::header::COOKIE, &cookie)
+            .header(reqwest::header::REFERER, node_url.as_str())
+            .send()
+            .await
+            .with_context(|| format!("requesting {url}"))?;
+        let content_type = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let usable = (response.status().is_success()
+            || response.status() == reqwest::StatusCode::PARTIAL_CONTENT)
+            && (content_type.is_empty() || content_type.starts_with("image/"));
+        if !usable {
+            continue;
+        }
+        links.push(PdfLink {
+            url: Url::parse(&url)?,
+            section_title: format!("第{number:02}版"),
+            news_titles: Vec::new(),
+        });
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+/// 从 `window.location.href='...'` 取出跳转目标。
+fn js_redirect(html: &str) -> Option<&str> {
+    let position = html.find("location.href")?;
+    let rest = &html[position..];
+    let start = rest.find(['\'', '"'])?;
+    let rest = &rest[start + 1..];
+    let end = rest.find(['\'', '"'])?;
+    Some(&rest[..end])
+}
+
+const CPD_BASE: &str = "https://epaper.cpd.com.cn/szb/wwwcpd_9/dzb_16465";
+
+/// 人民公安报/交通安全周刊：日期目录跳到期次目录，期次页列出各版，每版一张整版图。
+async fn cpd_pages(client: &Client, date: NaiveDate, paper: &str) -> Result<Option<Vec<PdfLink>>> {
+    let date_url = format!(
+        "{CPD_BASE}/{paper}/{}/{}/",
+        date.format("%Y"),
+        date.format("%Y_%m_%d")
+    );
+    let Some(html) = fetch_html(client, &date_url).await? else {
+        return Ok(None);
+    };
+    let Some(target) = js_redirect(&html) else {
+        return Ok(None);
+    };
+    let date_base = Url::parse(&date_url)?;
+    let issue_url = date_base.join(target)?;
+    let Some(issue_html) = fetch_html(client, issue_url.as_str()).await? else {
+        return Ok(None);
+    };
+    let anchor_selector =
+        Selector::parse("a").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let img_selector =
+        Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&issue_html);
+    let edition_marker = format!("_{}/", date.format("%Y_%m_%d"));
+    let paper_marker = format!("/{paper}/");
+    let mut editions: Vec<(u32, String, Url)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for anchor in document.select(&anchor_selector) {
+        let Some(href) = anchor.value().attr("href") else {
+            continue;
+        };
+        if !href.ends_with('/') || !href.contains(&edition_marker) || !href.contains(&paper_marker) {
+            continue;
+        }
+        let Ok(edition_url) = issue_url.join(href) else {
+            continue;
+        };
+        if !seen.insert(edition_url.to_string()) {
+            continue;
+        }
+        let text = anchor.text().collect::<String>();
+        let text = text.trim();
+        let Some(rest) = text.strip_prefix('第') else {
+            continue;
+        };
+        let Some((number, name)) = rest.split_once('版') else {
+            continue;
+        };
+        let Ok(number) = number.trim().parse::<u32>() else {
+            continue;
+        };
+        let name = name.trim_matches(['\'', '+', ' ']).trim().to_owned();
+        editions.push((number, name, edition_url));
+    }
+    editions.sort_by_key(|(number, _, _)| *number);
+    let mut links = Vec::new();
+    for (number, name, edition_url) in editions {
+        let Some(edition_html) = fetch_html(client, edition_url.as_str()).await? else {
+            continue;
+        };
+        let edition_document = Html::parse_document(&edition_html);
+        let Some(image) = edition_document
+            .select(&img_selector)
+            .find(|img| img.value().attr("usemap") == Some("#PagePicMap"))
+            .and_then(|img| img.value().attr("src"))
+        else {
+            continue;
+        };
+        let Ok(image_url) = edition_url.join(image) else {
+            continue;
+        };
+        let section_title = if name.is_empty() {
+            format!("第{number:02}版")
+        } else {
+            format!("第{number:02}版 {name}")
+        };
+        links.push(PdfLink {
+            url: image_url,
+            section_title,
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const SHEHUI_BASE: &str = "https://epaper.shehuiwang.cn";
+
+/// 中国社会报：pub_index 跳到头版，版面页 stage4 列出全天版面，每版一张整版图。
+async fn shehui_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let index = format!(
+        "{SHEHUI_BASE}/epaper/zgshb/{}/pub_index.html",
+        date.format("%Y/%m/%d")
+    );
+    let Some(html) = fetch_html(client, &index).await? else {
+        return Ok(None);
+    };
+    let Some(refresh) = meta_refresh_url(&html) else {
+        return Ok(None);
+    };
+    let first_url = Url::parse(&index)?.join(refresh)?;
+    let Some(first_html) = fetch_html(client, first_url.as_str()).await? else {
+        return Ok(None);
+    };
+    let option_selector = Selector::parse("select#stage4 option")
+        .map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let document = Html::parse_document(&first_html);
+    let mut links = Vec::new();
+    for option in document.select(&option_selector) {
+        let Some(value) = option.value().attr("value") else {
+            continue;
+        };
+        let Ok(url) = first_url.join(value) else {
+            continue;
+        };
+        let path = url.path();
+        let Some((page_dir, page_file)) = path.rsplit_once('/') else {
+            continue;
+        };
+        let page_id = page_file.strip_suffix(".shtml").unwrap_or(page_file);
+        let code = page_dir.rsplit('/').next().unwrap_or("");
+        let mut image_url = url.clone();
+        image_url.set_path(&format!("{page_dir}/s_{page_id}_B.jpg"));
+        links.push(PdfLink {
+            url: image_url,
+            section_title: format!("第{code}版"),
+            news_titles: Vec::new(),
+        });
+    }
+    Ok(if links.is_empty() { None } else { Some(links) })
+}
+
+const SINOPEC_BASE: &str = "http://enews.sinopecnews.com.cn";
+
+/// 中国石化报：头版是 node_2，逐版探测，每版一张整版图。
+async fn sinopec_pages(client: &Client, date: NaiveDate) -> Result<Option<Vec<PdfLink>>> {
+    let base = format!("{SINOPEC_BASE}/zgshb/html/{}", date.format("%Y-%m/%d"));
+    let img_selector =
+        Selector::parse("img").map_err(|error| anyhow!("invalid selector: {error:?}"))?;
+    let mut links = Vec::new();
+    let mut misses = 0;
+    for number in 2..=100u32 {
+        let url = format!("{base}/node_{number}.htm");
+        let Some(html) = fetch_html(client, &url).await? else {
+            misses += 1;
+            if misses >= 2 {
+                break;
+            }
+            continue;
+        };
+        misses = 0;
+        let document = Html::parse_document(&html);
+        let Some(image) = document
+            .select(&img_selector)
+            .filter_map(|img| img.value().attr("src"))
+            .find(|src| src.contains("images/") && src.ends_with(".jpg"))
+        else {
+            continue;
+        };
+        let page_url = Url::parse(&url)?;
+        let Ok(image_url) = page_url.join(image) else {
+            continue;
+        };
+        links.push(PdfLink {
+            url: image_url,
+            section_title: format!("第{:02}版", number - 1),
+            news_titles: Vec::new(),
+        });
+    }
     Ok(if links.is_empty() { None } else { Some(links) })
 }
 
@@ -13496,6 +15813,15 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("zgzyyb", "全国"),
     ("zzrsb", "全国"),
     ("zhhz", "全国"),
+    ("zgnz", "全国"),
+    ("zgkyb", "全国"),
+    ("yyb_cn", "全国"),
+    ("zgzqb", "全国"),
+    ("zgzlb", "全国"),
+    ("nshw", "全国"),
+    ("qiushi", "全国"),
+    ("cgp_ip", "全国"),
+    ("cjb_ip", "全国"),
     ("zrzyb", "全国"),
     ("cannews", "全国"),
     ("kpsb", "全国"),
@@ -13535,6 +15861,11 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("zggyb", "全国"),
     ("zgtdjzb", "全国"),
     ("zgsyb", "全国"),
+    ("zgshb", "全国"),
+    ("zgjyb", "全国"),
+    ("zgshb_sh", "全国"),
+    ("rmga", "全国"),
+    ("jtaqzk", "全国"),
     ("zgxxb", "全国"),
     ("cmrnn", "全国"),
     ("rmzxb", "全国"),
@@ -13597,8 +15928,12 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("sjzrb", "河北"),
 
     ("sxrb", "山西"),
+    ("sxwb", "山西"),
     ("xzrb_sx", "山西"),
     ("dtrb", "山西"),
+    ("dtwb", "山西"),
+    ("btrb_bt", "内蒙古"),
+    ("btwb_bt", "内蒙古"),
     ("czrb", "山西"),
     ("sdwb", "山西"),
     ("tyrb", "山西"),
@@ -13754,6 +16089,14 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
 
     ("qdrb", "山东"),
     ("qlwb", "山东"),
+    ("wfrb_wf", "山东"),
+    ("wfwb_wf", "山东"),
+    ("tsrb_ts", "甘肃"),
+    ("ylrb_yl", "新疆"),
+    ("ncrb_sc", "四川"),
+    ("ncwb_sc", "四川"),
+    ("ybrb_yb", "四川"),
+    ("dyrb_sc", "四川"),
     ("jinanrb", "山东"),
     ("jinansb", "山东"),
     ("ddjkb", "山东"),
@@ -13965,10 +16308,46 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("ydn", "台湾"),
     ("xxcb", "湖南"),
     ("hscb", "湖南"),
+    ("strb", "广东"),
+    ("swrb", "广东"),
+    ("tqqnb", "广东"),
+    ("szjy", "广东"),
+    ("barb", "广东"),
+    ("eswb", "湖北"),
+    ("xywb_xy", "湖北"),
+    ("szdaily", "广东"),
+    ("gmxw", "广东"),
+    ("lhxw", "广东"),
+    ("mmwb", "广东"),
+    ("zkrb", "河南"),
+    ("zkwb", "河南"),
+    ("zzwb_sd", "山东"),
+    ("zjrb_zj", "江苏"),
+    ("jjwb_zj", "江苏"),
+    ("djwb", "安徽"),
+    ("whrb_wuhu", "安徽"),
+    ("hdrb", "河北"),
+    ("hdwb", "河北"),
+    ("yzwb_yz", "江苏"),
+    ("ymwb", "江苏"),
+    ("xss", "江苏"),
+    ("yinchao", "江苏"),
+    ("hrsk", "江苏"),
+    ("dqrb", "黑龙江"),
+    ("dqwb", "黑龙江"),
+    ("ccwb_cc", "吉林"),
+    ("szrb_sui", "湖北"),
+    ("jjwb", "河南"),
     ("yzwb_zy", "河北"),
     ("czwb_hb", "河北"),
     ("yzlnb", "河北"),
+    ("xzb_xt", "河北"),
+    ("xtrb", "河北"),
+    ("cdrb_hb", "河北"),
+    ("bdrb_bd", "河北"),
+    ("bdwb_bd", "河北"),
     ("xnwb", "青海"),
+    ("zgysb", "全国"),
     ("zgmhb", "全国"),
     ("cnfood", "全国"),
     ("rmydb", "全国"),
@@ -14043,10 +16422,10 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("lzwb", "甘肃"),
     ("mbrb", "福建"),
     ("lzrb_gx", "广西"),
+    ("lzwb_gx", "广西"),
     ("gzzrb", "四川"),
     ("trrb", "贵州"),
     ("zyrb_gs", "甘肃"),
-    ("zgcjb", "全国"),
     ("nhwb", "浙江"),
     ("hfrb", "安徽"),
     ("hfwb", "安徽"),
@@ -14089,6 +16468,17 @@ const SOURCE_PROVINCES: &[(&str, &str)] = &[
     ("rkb", "全国"),
     ("rmtd", "全国"),
     ("csgyb", "全国"),
+    ("gyrb_sc", "四川"),
+    ("bzrb_sc", "四川"),
+    ("masrb", "安徽"),
+    ("jjwb_jx", "江西"),
+    ("syrb_sy", "湖北"),
+    ("sywb_sy", "湖北"),
+    ("srb", "江西"),
+    ("xywb", "江西"),
+    ("kfrb", "河南"),
+    ("blwb", "河南"),
+    ("wjwb", "安徽"),
     ("zgxmsyb", "全国"),
     ("zyhyb", "全国"),
     ("mzb", "全国"),
@@ -14135,6 +16525,8 @@ fn source_menu() -> Vec<(String, String)> {
     sources.push(("cqrb".to_owned(), "重庆日报".to_owned()));
     sources.push(("nyrb".to_owned(), "农民日报".to_owned()));
     sources.push(("zgyjglb".to_owned(), "中国应急管理报".to_owned()));
+    sources.push(("bdrb_bd".to_owned(), "保定日报".to_owned()));
+    sources.push(("bdwb_bd".to_owned(), "保定晚报".to_owned()));
     sources.push(("jkb".to_owned(), "健康报".to_owned()));
     sources.push(("lnjkb".to_owned(), "老年健康报".to_owned()));
     sources.push(("xsjkb".to_owned(), "学生健康报".to_owned()));
@@ -14143,10 +16535,19 @@ fn source_menu() -> Vec<(String, String)> {
     sources.push(("mzyfz".to_owned(), "民主与法制时报".to_owned()));
     sources.push(("abrb".to_owned(), "阿坝日报".to_owned()));
     sources.push(("xnwb".to_owned(), "西宁晚报".to_owned()));
+    sources.push(("zgysb".to_owned(), "中国艺术报".to_owned()));
     sources.push(("zgmhb".to_owned(), "中国民航报".to_owned()));
     sources.push(("cnfood".to_owned(), "中国食品报".to_owned()));
     sources.push(("rmydb".to_owned(), "人民邮电".to_owned()));
     sources.push(("zmdxw".to_owned(), "中煤地质报".to_owned()));
+    sources.push(("wfrb_wf".to_owned(), "潍坊日报".to_owned()));
+    sources.push(("wfwb_wf".to_owned(), "潍坊晚报".to_owned()));
+    sources.push(("ncrb_sc".to_owned(), "南充日报".to_owned()));
+    sources.push(("ncwb_sc".to_owned(), "南充晚报".to_owned()));
+    sources.push(("ybrb_yb".to_owned(), "宜宾日报".to_owned()));
+    sources.push(("dyrb_sc".to_owned(), "德阳日报".to_owned()));
+    sources.push(("sxrb".to_owned(), "山西日报".to_owned()));
+    sources.push(("sxwb".to_owned(), "山西晚报".to_owned()));
     sources.push(("whrb".to_owned(), "威海日报".to_owned()));
     sources.push(("wushan".to_owned(), "巫山报".to_owned()));
     sources.push(("bnrb".to_owned(), "巴南日报".to_owned()));
@@ -14158,7 +16559,26 @@ fn source_menu() -> Vec<(String, String)> {
     sources.push(("jlb".to_owned(), "九龙报".to_owned()));
     sources.push(("rcb".to_owned(), "荣昌报".to_owned()));
     sources.push(("csgyb".to_owned(), "慈善公益报".to_owned()));
+    sources.push(("gyrb_sc".to_owned(), "广元日报".to_owned()));
+    sources.push(("bzrb_sc".to_owned(), "巴中日报".to_owned()));
+    sources.push(("masrb".to_owned(), "马鞍山日报".to_owned()));
+    sources.push(("jjwb_jx".to_owned(), "经济晚报".to_owned()));
+    sources.push(("syrb_sy".to_owned(), "十堰日报".to_owned()));
+    sources.push(("sywb_sy".to_owned(), "十堰晚报".to_owned()));
+    sources.push(("swrb".to_owned(), "汕尾日报".to_owned()));
+    sources.push(("zgzqb".to_owned(), "中国证券报".to_owned()));
+    sources.push(("zgzlb".to_owned(), "中国质量报".to_owned()));
+    sources.push(("nshw".to_owned(), "中国农村信用合作报".to_owned()));
+    sources.push(("qiushi".to_owned(), "求是".to_owned()));
+    sources.push(("cgp_ip".to_owned(), "中国政府采购报".to_owned()));
+    sources.push(("cjb_ip".to_owned(), "中国财经报".to_owned()));
+    sources.push(("srb".to_owned(), "上饶日报".to_owned()));
+    sources.push(("xywb".to_owned(), "浔阳晚报".to_owned()));
+    sources.push(("kfrb".to_owned(), "开封日报".to_owned()));
+    sources.push(("blwb".to_owned(), "汴梁晚报".to_owned()));
+    sources.push(("wjwb".to_owned(), "皖江晚报".to_owned()));
     sources.push(("zgxmsyb".to_owned(), "中国畜牧兽医报".to_owned()));
+    sources.push(("yyb_cn".to_owned(), "中国渔业报".to_owned()));
     sources.push(("ntrb".to_owned(), "南通日报".to_owned()));
     sources.push(("jhwb".to_owned(), "江海晚报".to_owned()));
     sources.push(("hscb".to_owned(), "华声晨报".to_owned()));
@@ -14243,6 +16663,8 @@ fn source_menu() -> Vec<(String, String)> {
         ("jnrb_jn", "济宁日报"),
         ("hbqn", "河北青年报"),
         ("ccrb", "长春日报"),
+        ("ccwb_cc", "长春晚报"),
+        ("szrb_sui", "随州日报"),
         ("lb", "国家电网-亮报"),
         ("gjdwb", "国家电网-国家电网报"),
         ("jjjcb", "中国纪检监察报"),
@@ -14310,7 +16732,9 @@ fn source_menu() -> Vec<(String, String)> {
         ("zgzyyb", "中国中医药报"),
         ("zzrsb", "中国组织人事报"),
         ("zhhz", "中华合作时报"),
+        ("zgnz", "中国农资"),
         ("hcwb", "河池日报"),
+        ("zgkyb", "中国矿业报"),
         ("zrzyb", "中国自然资源报"),
         ("cannews", "中国航空报"),
         ("kpsb", "科普时报"),
@@ -14352,6 +16776,11 @@ fn source_menu() -> Vec<(String, String)> {
         ("zgxw", "中国新闻"),
         ("zgyz", "中国邮政报"),
         ("zgsyb", "中国石油报"),
+        ("zgshb", "中国石化报"),
+        ("zgjyb", "中国教育报"),
+        ("zgshb_sh", "中国社会报"),
+        ("rmga", "人民公安报"),
+        ("jtaqzk", "交通安全周刊"),
     ] {
         sources.push((code.to_owned(), name.to_owned()));
     }
@@ -14526,15 +16955,33 @@ fn menu_lines(entries: &[String], terminal_width: usize) -> Vec<String> {
 }
 
 fn print_source_menu(menu: &[(String, String)]) {
-    let mut entries: Vec<String> = menu
-        .iter()
-        .enumerate()
-        .map(|(index, (code, label))| format!("{}) {label}（{code}）", index + 1))
-        .collect();
-    entries.push("0) 全部".to_owned());
-    for line in menu_lines(&entries, terminal_width()) {
-        println!("  {line}");
+    // 按省份/直辖市分区打印菜单。
+    let width = terminal_width();
+    let mut grouped: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (index, (code, label)) in menu.iter().enumerate() {
+        let province = SOURCE_PROVINCES
+            .iter()
+            .find(|(source, _)| source == code)
+            .map(|(_, province)| *province)
+            .unwrap_or("海外");
+        grouped
+            .entry(province)
+            .or_default()
+            .push(format!("{}) {label}（{code}）", index + 1));
     }
+    for province in PROVINCES {
+        let Some(entries) = grouped.get(province) else {
+            continue;
+        };
+        let header = format!("【{province}】");
+        let width_used = display_width(&header);
+        println!("{header}{}", "─".repeat(width.saturating_sub(width_used).max(10)));
+        for line in menu_lines(entries, width) {
+            println!("  {line}");
+        }
+    }
+    println!("【全部】");
+    println!("  0) 全部");
 }
 
 fn choose_sources() -> Result<Vec<String>> {
@@ -14672,6 +17119,14 @@ async fn run() -> Result<()> {
                 })
                 .await
             }
+            "bdrb_bd" => {
+                download_and_merge_pdf(&client, date, "保定日报", |day| bd_pages(&client, day, 1))
+                    .await
+            }
+            "bdwb_bd" => {
+                download_and_merge_pdf(&client, date, "保定晚报", |day| bd_pages(&client, day, 2))
+                    .await
+            }
             "jkb" => {
                 download_and_merge_image(&client, date, "健康报", "jkb", |day| {
                     jkb_pages(&client, day, "jkb")
@@ -14746,7 +17201,7 @@ async fn run() -> Result<()> {
             }
             "mzb" => {
                 download_and_merge_image(&client, date, "中国民族报", "mzb", |day| {
-                    mzb_pages(&client, day)
+                    reader_ip_pages(&client, day, "https://www.mzb.com.cn", "epaper")
                 })
                 .await
             }
@@ -14756,7 +17211,13 @@ async fn run() -> Result<()> {
             }
             "xnwb" => {
                 download_and_merge_image(&client, date, "西宁晚报", "xnwb", |day| {
-                    xinair_pages(&client, day, "xiningwb", "10322")
+                    xinair_pages(&client, day, "xiningwb", "10322", XINAIR_BASE)
+                })
+                .await
+            }
+            "zgysb" => {
+                download_and_merge_image(&client, date, "中国艺术报", "zgysb", |day| {
+                    xinair_pages(&client, day, "zgysb", "10228", "https://app.art1995.cn/api")
                 })
                 .await
             }
@@ -14779,6 +17240,54 @@ async fn run() -> Result<()> {
             "zmdxw" => {
                 download_and_merge_pdf(&client, date, "中煤地质报", |day| zmdxw_pages(&client, day))
                     .await
+            }
+            "sxrb" => {
+                download_and_merge_image(&client, date, "山西日报", "sxrb", |day| {
+                    sxrb_pages(&client, day, "sxrb")
+                })
+                .await
+            }
+            "sxwb" => {
+                download_and_merge_image(&client, date, "山西晚报", "sxwb", |day| {
+                    sxrb_pages(&client, day, "sxwb")
+                })
+                .await
+            }
+            "wfrb_wf" => {
+                download_and_merge_pdf(&client, date, "潍坊日报", |day| {
+                    weifang_pages(&client, day, "wfrb")
+                })
+                .await
+            }
+            "wfwb_wf" => {
+                download_and_merge_pdf(&client, date, "潍坊晚报", |day| {
+                    weifang_pages(&client, day, "wfwb")
+                })
+                .await
+            }
+            "ncrb_sc" => {
+                download_and_merge_image(&client, date, "南充日报", "ncrb_sc", |day| {
+                    nanchong_pages(&client, day, "xncrb.cnncw.cn", "ncrb")
+                })
+                .await
+            }
+            "ncwb_sc" => {
+                download_and_merge_image(&client, date, "南充晚报", "ncwb_sc", |day| {
+                    nanchong_pages(&client, day, "xncwb.cnncw.cn", "ncwb")
+                })
+                .await
+            }
+            "ybrb_yb" => {
+                download_and_merge_image(&client, date, "宜宾日报", "ybrb_yb", |day| {
+                    ybyb_pages(&client, day, 110)
+                })
+                .await
+            }
+            "dyrb_sc" => {
+                download_and_merge_image(&client, date, "德阳日报", "dyrb_sc", |day| {
+                    ybyb_pages(&client, day, 428)
+                })
+                .await
             }
             "whrb" => {
                 download_and_merge_image(&client, date, "威海日报", "whrb", |day| {
@@ -14846,11 +17355,104 @@ async fn run() -> Result<()> {
                 })
                 .await
             }
+            "gyrb_sc" => {
+                download_and_merge_pdf(&client, date, "广元日报", |day| gyrm_pages(&client, day))
+                    .await
+            }
+            "bzrb_sc" => {
+                download_and_merge_image(&client, date, "巴中日报", "bzrb_sc", |day| {
+                    bazhong_pages(&client, day)
+                })
+                .await
+            }
+            "masrb" => {
+                download_and_merge_image(&client, date, "马鞍山日报", "masrb", |day| {
+                    mass_jzt_pages(&client, day, "masrb")
+                })
+                .await
+            }
+            "jjwb_jx" => {
+                download_and_merge_pdf(&client, date, "经济晚报", |day| cnjjwb_pages(&client, day))
+                    .await
+            }
+            "syrb_sy" => {
+                download_and_merge_image(&client, date, "十堰日报", "syrb_sy", |day| {
+                    shiyan_pages(&client, day, "syrb")
+                })
+                .await
+            }
+            "sywb_sy" => {
+                download_and_merge_image(&client, date, "十堰晚报", "sywb_sy", |day| {
+                    shiyan_pages(&client, day, "sywb")
+                })
+                .await
+            }
+            "swrb" => {
+                download_and_merge_image(&client, date, "汕尾日报", "swrb", |day| {
+                    shanwei_pages(&client, day)
+                })
+                .await
+            }
+            "zgzqb" => {
+                download_and_merge_pdf(&client, date, "中国证券报", |day| zqsb_pages(&client, day))
+                    .await
+            }
+            "zgzlb" => download_and_merge_zgzlb(&client, date).await,
+            "nshw" => {
+                download_and_merge_image(&client, date, "中国农村信用合作报", "nshw", |day| {
+                    nshw_pages(&client, day)
+                })
+                .await
+            }
+            "qiushi" => download_and_merge_qiushi(&client, date).await,
+            "cgp_ip" => {
+                download_and_merge_image(&client, date, "中国政府采购报", "cgp_ip", |day| {
+                    reader_ip_pages(&client, day, "http://114.118.9.73:81", "zcb/epaper")
+                })
+                .await
+            }
+            "cjb_ip" => {
+                download_and_merge_image(&client, date, "中国财经报", "cjb_ip", |day| {
+                    reader_ip_pages(&client, day, "http://114.118.9.73", "epaper")
+                })
+                .await
+            }
+            "srb" => {
+                download_and_merge_pdf(&client, date, "上饶日报", |day| srb_pages(&client, day)).await
+            }
+            "xywb" => {
+                download_and_merge_image(&client, date, "浔阳晚报", "xywb", |day| {
+                    xywb_pages(&client, day)
+                })
+                .await
+            }
+            "kfrb" => {
+                download_and_merge_image(&client, date, "开封日报", "kfrb", |day| {
+                    kf_pages(&client, day, "kfrb")
+                })
+                .await
+            }
+            "blwb" => {
+                download_and_merge_image(&client, date, "汴梁晚报", "blwb", |day| {
+                    kf_pages(&client, day, "blwb")
+                })
+                .await
+            }
+            "wjwb" => {
+                download_and_merge_image(&client, date, "皖江晚报", "wjwb", |day| {
+                    mass_jzt_pages(&client, day, "wjwb")
+                })
+                .await
+            }
             "zgxmsyb" => {
                 download_and_merge_pdf(&client, date, "中国畜牧兽医报", |day| {
                     xmb_pages(&client, day)
                 })
                 .await
+            }
+            "yyb_cn" => {
+                download_and_merge_pdf(&client, date, "中国渔业报", |day| yyb_pages(&client, day))
+                    .await
             }
             "ntrb" => {
                 download_and_merge_pdf(&client, date, "南通日报", |day| {
@@ -14925,6 +17527,11 @@ async fn run() -> Result<()> {
             "gjdwb" => download_and_merge_epaper(&client, date, "国家电网-国家电网报", "gjdwb", "https://epaper.sgcctop.com/{stamp}/").await,
             "jjjcb" => download_and_merge_jjjcb(&jjjcb_client, date).await,
             "ccrb" => download_and_merge_ccrb(&client, date).await,
+            "ccwb_cc" => download_and_merge_ccwb(&client, date).await,
+            "szrb_sui" => {
+                download_and_merge_pdf(&client, date, "随州日报", |day| suizhou_pages(&client, day))
+                    .await
+            }
             "cdrb" => download_and_merge_cdrb(&client, date).await,
             "jndsb" => download_and_merge_jndsb(&client, date).await,
             "jxfzb" => download_and_merge_jxfzb(&client, date).await,
@@ -15058,6 +17665,36 @@ async fn run() -> Result<()> {
             "zgsyb" => {
                 download_and_merge_image(&client, date, "中国石油报", "zgsyb", |day| {
                     zgsyb_pages(&client, day)
+                })
+                .await
+            }
+            "zgshb" => {
+                download_and_merge_image(&client, date, "中国石化报", "zgshb", |day| {
+                    sinopec_pages(&client, day)
+                })
+                .await
+            }
+            "zgjyb" => {
+                download_and_merge_image(&client, date, "中国教育报", "zgjyb", |day| {
+                    zgjyb_pages(&client, day)
+                })
+                .await
+            }
+            "zgshb_sh" => {
+                download_and_merge_image(&client, date, "中国社会报", "zgshb_sh", |day| {
+                    shehui_pages(&client, day)
+                })
+                .await
+            }
+            "rmga" => {
+                download_and_merge_image(&client, date, "人民公安报", "rmga", |day| {
+                    cpd_pages(&client, day, "rmga")
+                })
+                .await
+            }
+            "jtaqzk" => {
+                download_and_merge_image(&client, date, "交通安全周刊", "jtaqzk", |day| {
+                    cpd_pages(&client, day, "jtaqzk")
                 })
                 .await
             }
@@ -15292,8 +17929,16 @@ async fn run() -> Result<()> {
             "zhhz" => {
                 download_and_merge_pdf(&client, date, "中华合作时报", |day| zhhz_pages(&client, day)).await
             }
+            "zgnz" => {
+                download_and_merge_pdf(&client, date, "中国农资", |day| zgnz_pages(&client, day))
+                    .await
+            }
             "hcwb" => {
                 download_and_merge_pdf(&client, date, "河池日报", |day| hcwb_pages(&client, day)).await
+            }
+            "zgkyb" => {
+                download_and_merge_pdf(&client, date, "中国矿业报", |day| zgkyb_pages(&client, day))
+                    .await
             }
             "zrzyb" => {
                 download_and_merge_pdf(&client, date, "中国自然资源报", |day| zrzyb_pages(&client, day))
@@ -15376,7 +18021,14 @@ async fn run() -> Result<()> {
                 download_and_merge_pdf(&client, date, "新民晚报", |day| xinmin_pages(&client, day)).await
             }
             "grrb" => {
-                download_and_merge_pdf(&client, date, "工人日报", |day| worker_pages(&client, day)).await
+                download_and_merge_pdf_with(
+                    &client,
+                    date,
+                    "工人日报",
+                    |day| worker_pages(&client, day),
+                    Some(worker_pdf_label),
+                )
+                .await
             }
             "gxrb" => {
                 download_and_merge_pdf(&client, date, "广西日报", |day| guangxi_pages(&client, day)).await
@@ -15985,14 +18637,19 @@ mod tests {
     fn download_progress_manages_known_and_unknown_sizes_cleanly() {
         let term = MockTerm::new();
         let progress =
-            DownloadProgress::new(2, ProgressDrawTarget::term_like(Box::new(term.clone())))
+            DownloadProgress::new(2, ProgressDrawTarget::term_like_with_hz(Box::new(term.clone()), 250))
                 .unwrap();
         {
             let sized = progress.start_file("bad321e5-366d-4ce3-9e77-786ecf4389eb.pdf", Some(1024));
             sized.bar.inc(512);
             let unknown = progress.start_file("unknown-size.pdf", None);
             unknown.bar.inc(256);
+            // 进度条默认有刷新节流，强制刷新一次再读取渲染结果。
+            progress.overall.tick();
 
+            // 绘制目标有刷新节流，等待节流窗口过去后再强制刷新。
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            progress.overall.tick();
             let lines = term.lines();
             assert_eq!(lines.len(), 3, "lines: {lines:?}");
             assert!(lines[0].contains("Downloading PDFs"), "{:?}", lines[0]);

@@ -25,7 +25,7 @@ from typing import List, Optional
 from tqdm.asyncio import tqdm_asyncio
 
 import datetime
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 DOWNLOAD_CHUNK_SIZE = 64 * 1024
 MAX_CONCURRENT_DOWNLOADS = os.cpu_count() or 1
@@ -584,40 +584,6 @@ async def download_all_files(pdf_urls, page_titles, news_titles, output_dir, ins
     return dest
 
 
-async def getPDFURL(u, session: Optional[aiohttp.ClientSession] = None):
-    if session is None:
-        async with aiohttp.ClientSession(trust_env=True) as session:
-            return (await _getPDFURL(u, session))[0]
-    return (await _getPDFURL(u, session))[0]
-
-
-async def _getPDFURL(u, session: aiohttp.ClientSession):
-    pdf_re = re.compile('<a href=\"?(.*pdf)\" download=.*>PDF下载</a>')
-    async with session.get(u) as resp:
-        ans = await resp.text()
-        tmp = [urljoin(u,match.group(1)) for match in pdf_re.finditer(ans)]
-        # print(tmp)
-        titles = extract_news_titles(ans)
-        if not titles:
-            titles = [title for title in _content_titles(ans) if title != "无标题"]
-        return tmp[0], titles
-
-class DuplicateAscentWarningFilter(logging.Filter):
-    def __init__(self):
-        super().__init__()
-        self.count = 0
-
-    def filter(self, record):
-        message = record.getMessage()
-        if (
-            message.startswith("Multiple definitions in dictionary")
-            and "for key /Ascent" in message
-        ):
-            self.count += 1
-            return False
-        return True
-
-
 async def mergeFiles(out_filename, files):
     merger = PdfWriter()
     ascent_filter = DuplicateAscentWarningFilter()
@@ -655,6 +621,34 @@ async def mergeFiles(out_filename, files):
             "the first value was retained in the merged output.",
             ascent_filter.count,
         )
+
+async def _getPDFURL(u, session: aiohttp.ClientSession):
+    pdf_re = re.compile('<a href=\"?(.*pdf)\" download=.*>PDF下载</a>')
+    async with session.get(u) as resp:
+        ans = await resp.text()
+        tmp = [urljoin(u,match.group(1)) for match in pdf_re.finditer(ans)]
+        # print(tmp)
+        titles = extract_news_titles(ans)
+        if not titles:
+            titles = [title for title in _content_titles(ans) if title != "无标题"]
+        return tmp[0], titles
+
+
+class DuplicateAscentWarningFilter(logging.Filter):
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def filter(self, record):
+        message = record.getMessage()
+        if (
+            message.startswith("Multiple definitions in dictionary")
+            and "for key /Ascent" in message
+        ):
+            self.count += 1
+            return False
+        return True
+
 
 async def getPDFsByDate(u, output_dir):
         print(u)
@@ -795,10 +789,11 @@ async def downloadChinaDaily(d, pub_code, paper_name, output_prefix):
 BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 
-async def downloadImagePages(pages, output_dir, prefix, headers=None, ssl_context=None):
+async def downloadImagePages(pages, output_dir, prefix, headers=None, ssl_context=None, delay=0):
     """pages: [(一级书签, 二级书签列表, 整版图片 URL)]，下载整版图片并转换为单页 PDF。
 
     已转换的版面按 URL 哈希命名并复用，中断后重跑只下载缺失版面。
+    delay > 0 时逐版下载，每版之间等待若干秒（用于有频率限制的站点）。
     """
     downloader = AsyncPDFDownloader(max_concurrent_downloads=MAX_CONCURRENT_DOWNLOADS)
     downloads_dir = os.path.join(output_dir, "downloads")
@@ -831,10 +826,17 @@ async def downloadImagePages(pages, output_dir, prefix, headers=None, ssl_contex
 
     connector = aiohttp.TCPConnector(ssl=ssl_context) if ssl_context is not None else None
     async with aiohttp.ClientSession(headers=session_headers, trust_env=True, connector=connector) as session:
-        pdf_paths = await asyncio.gather(*(
+        requests = [
             fetch_page(section_title, index, image_url, session)
             for index, (section_title, _, image_url) in enumerate(pages, 1)
-        ))
+        ]
+        if delay:
+            pdf_paths = []
+            for request in requests:
+                pdf_paths.append(await request)
+                await asyncio.sleep(delay)
+        else:
+            pdf_paths = await asyncio.gather(*requests)
 
     files = []
     for (section_title, news_titles, _), pdf_path in zip(pages, pdf_paths):
@@ -1092,15 +1094,15 @@ async def downloadNyrb(d):
 AQSC_API = "https://yjpc.aqsc.cn/mi4-web/newspaper/get_newspaper_json"
 
 
-async def aqscPages(session, d):
-    """中国应急管理报：get_newspaper_json 接口给出各版 PDF、版名与文章标题。"""
+async def mi4Pages(session, api, wb_id, newspaper_id, d):
+    """mi4-web 数字报接口：给出各版 PDF、版名与文章标题。"""
     params = {
-        "wbId": 119,
-        "newspaperId": 3,
+        "wbId": wb_id,
+        "newspaperId": newspaper_id,
         "mdndDate": f"{d.year:04}-{d.month:02}-{d.day:02}",
         "openid": "",
     }
-    async with session.get(AQSC_API, params=params) as resp:
+    async with session.get(api, params=params) as resp:
         if resp.status == 404:
             return None
         resp.raise_for_status()
@@ -1125,8 +1127,27 @@ async def aqscPages(session, d):
     return pages or None
 
 
+async def aqscPages(session, d):
+    """中国应急管理报：get_newspaper_json 接口给出各版 PDF、版名与文章标题。"""
+    return await mi4Pages(session, AQSC_API, 119, 3, d)
+
+
 async def downloadAqsc(d):
     await downloadPdfEdition(d, "中国应急管理报", lambda session, day: aqscPages(session, day))
+
+
+BD_API = "https://www.bdxwnet.cn/mi4-web/newspaper/get_newspaper_json"
+
+
+async def bdPages(session, d, newspaper_id):
+    """保定日报/保定晚报：保定新闻网 mi4-web 接口。"""
+    return await mi4Pages(session, BD_API, 111, newspaper_id, d)
+
+
+async def downloadBaoding(d, paper_name, newspaper_id):
+    await downloadPdfEdition(
+        d, paper_name, lambda session, day: bdPages(session, day, newspaper_id)
+    )
 
 
 JKB_API = "https://faxing.jkb.com.cn:8000/api"
@@ -1399,57 +1420,6 @@ MZB_DETAIL_API = f"{MZB_BASE}/reader/layout/getBmDetailPub.do"
 def mzbTitle(raw):
     title = unescape(unescape(raw or ""))
     return " ".join(re.sub(r"<[^>]+>", " ", title).split())
-
-
-async def mzbPages(session, d):
-    """中国民族报：findBmMenuPub 给出各版的 BM、JPPATH 与 IRCATELOG（bc 字段），
-    getBmDetailPub 按版号返回 DOCTITLE 作为二级标题。
-
-    整版资源优先用 PDPATH（每版 PDF），没有时退回 JPPATH_ZT（原图 4227×6378），
-    再退回 JPPATH（350×528）。
-    """
-    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
-    async with session.post(MZB_MENU_API, params={"docPubTime": stamp}) as resp:
-        if resp.status == 404:
-            return None
-        resp.raise_for_status()
-        menu = await resp.json(content_type=None)
-    pages = []
-    for page in menu or []:
-        bc = (page.get("IRCATELOG") or "").strip()
-        pdf = (page.get("PDPATH") or "").strip()
-        image = (page.get("BM_JPG_URL") or {}).get("JPPATH_ZT") or page.get("JPPATH")
-        if not bc or not (pdf or image):
-            continue
-        titles = []
-        async with session.get(MZB_DETAIL_API, params={"bc": bc, "docpubtime": stamp}) as resp:
-            if resp.status == 200:
-                try:
-                    items = json.loads((await resp.read()).decode("utf-8"))
-                except ValueError:
-                    items = []
-                for item in items:
-                    title = mzbTitle(item.get("DOCTITLE"))
-                    if title and title not in titles:
-                        titles.append(title)
-        number = bc[:-1] if bc.endswith("B") else bc
-        label = f"{number} {(page.get('BM') or '').strip()}".strip()
-        resource = ""
-        if pdf:
-            pdf_url = f"{MZB_BASE}/epaper/{pdf}"
-            async with session.head(pdf_url) as resp:
-                if resp.status == 200:
-                    resource = pdf_url
-        if not resource and image:
-            resource = f"{MZB_BASE}/epaper/{image}"
-        if not resource:
-            continue
-        pages.append((label, titles, resource))
-    return pages or None
-
-
-async def downloadMzb(d):
-    await downloadImageEdition(d, "中国民族报", "mzb", lambda session, day: mzbPages(session, day))
 
 
 HSCB_BASE = "https://szb.hscbw.com:8081"
@@ -2883,7 +2853,7 @@ async def layoutNodePages(session, index_url, resource_regex, strip_suffixes=(),
     has_date = re.search(r"\d{6}/\d{2}", index_url)
     node_entries = []
     seen_urls = set()
-    for match in re.finditer(r'href="([^"]*(?:node|col)[^"]*\.html?)[^"]*"', html):
+    for match in re.finditer(r'href="([^"]*(?:node|col|nbs)[^"]*\.html?)[^"]*"', html):
         url = urljoin(index_url, match.group(1))
         if urlparse(url).netloc != index_parts.netloc:
             continue
@@ -2924,10 +2894,11 @@ async def layoutNodePages(session, index_url, resource_regex, strip_suffixes=(),
     return pages or None
 
 
-async def downloadPdfEdition(d, paper_name, fetch_pages, insecure=False):
+async def downloadPdfEdition(d, paper_name, fetch_pages, insecure=False, label_pages=None):
     """fetch_pages(session, day) 返回 [(版名, 新闻标题, PDF URL)] 或 None。
 
     insecure=True 时关闭该来源的 TLS 证书校验（仅用于证书无效但内容可用的站点）。
+    label_pages(title, pdf_path) 可在下载完成后根据 PDF 内容修正一级标题。
     """
     connector = aiohttp.TCPConnector(ssl=False) if insecure else None
     async with aiohttp.ClientSession(
@@ -2943,10 +2914,15 @@ async def downloadPdfEdition(d, paper_name, fetch_pages, insecure=False):
     files = await download_all_files(
         pdf_urls, page_titles, [page[1] for page in pages], day_dir, insecure
     )
+    if label_pages:
+        labeled = []
+        for title, titles, pdf in files:
+            labeled.append((await label_pages(title, pdf) or title, titles, pdf))
+        files = labeled
     await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
 
 
-async def downloadImageEdition(d, paper_name, prefix, fetch_pages, headers=None, ssl_context=None, days=14):
+async def downloadImageEdition(d, paper_name, prefix, fetch_pages, headers=None, ssl_context=None, days=14, delay=0):
     connector = aiohttp.TCPConnector(ssl=ssl_context) if ssl_context is not None else None
     async with aiohttp.ClientSession(
         headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True, connector=connector
@@ -2954,7 +2930,7 @@ async def downloadImageEdition(d, paper_name, prefix, fetch_pages, headers=None,
         day, pages = await _recentPages(paper_name, lambda day: fetch_pages(session, day), d, days)
     day_dir = _dateDir(day)
     os.makedirs(day_dir, exist_ok=True)
-    files = await downloadImagePages(pages, day_dir, prefix, headers, ssl_context)
+    files = await downloadImagePages(pages, day_dir, prefix, headers, ssl_context, delay)
     await mergeFiles(os.path.join(day_dir, _editionPdf(paper_name, day)), files)
 
 
@@ -3017,9 +2993,13 @@ async def issueIndexPages(session, index_url, images=False):
         label = re.split(r"\s+name=", label)[0].strip()
         title = f"{number:02d} {label}" if label else f"第{number:02d}版"
         if images:
-            image_match = re.search(r'src="([^"]+/IMAGE/[^"]+\.jpg)"', page_html)
-            if image_match:
-                pages.append((title, [], urljoin(url, image_match.group(1))))
+            candidates = re.findall(r'(?:src|href)="([^"]+/IMAGE/[^"]+\.jpg)"', page_html)
+            # 同一版面常同时给出缩略图与 -B 高清图，优先本版高清图。
+            image = next(
+                (c for c in candidates if f"/{number:02}/" in c and c.endswith("-B.jpg")), None
+            ) or (candidates[0] if candidates else None)
+            if image:
+                pages.append((title, [], urljoin(url, image)))
         else:
             pdfs = re.findall(r"""href=['"]([^'"]+\.pdf)['"]""", page_html)
             if pdfs:
@@ -3053,23 +3033,54 @@ async def sichuanPages(session, d):
     for match in re.finditer(r'<a href="v(\d+)\.html">\s*(\d+)\s+([^<]+?)\s*</a>', html):
         number = int(match.group(1))
         titles.setdefault(number, f"{int(match.group(2)):02d} {match.group(3)}")
+    numbers = sorted(titles)
+    if not numbers:
+        return None
+    # 有 PDF 就一律用 PDF：版面页虽未给出 PDF 链接，但 /paperdata/scrb/{date}/{NN}.pdf 存在。
+    pdf_base = f"https://epaper.scdaily.cn/paperdata/scrb/{stamp}"
+    async with session.head(f"{pdf_base}/{numbers[0]:02d}.pdf") as resp:
+        use_pdf = resp.status == 200
     pages = []
-    for number in sorted(titles):
+    for number in numbers:
         async with session.get(f"{base}v{number:02d}.html") as resp:
             if resp.status == 404:
                 continue
             resp.raise_for_status()
             page_html = await resp.text()
-        image_match = re.search(rf'src="(/paperdata/scrb/{stamp}/page_{number:02d}\.jpg)"', page_html)
-        if not image_match:
-            continue
+        if use_pdf:
+            resource = f"{pdf_base}/{number:02d}.pdf"
+        else:
+            image_match = re.search(rf'src="(/paperdata/scrb/{stamp}/page_{number:02d}\.jpg)"', page_html)
+            if not image_match:
+                continue
+            resource = urljoin(base, image_match.group(1))
+        # 新闻标题取自 class="title_art" 的链接：title 属性 + 正文。
         news_titles = []
-        for anchor in re.finditer(r'<a[^>]+href="[^"]*/\d+\.html"[^>]*>(.*?)</a>', page_html, re.S):
-            title = " ".join(re.sub(r"<[^>]+>", "", anchor.group(1)).split())
+        for anchor in re.finditer(r'<a\b[^>]*class="title_art"[^>]*>(.*?)</a>', page_html, re.S):
+            tag = anchor.group(0)
+            attr = re.search(r"\btitle=['\"]([^'\"]*)['\"]", tag)
+            body = " ".join(re.sub(r"<[^>]+>", "", anchor.group(1)).split())
+            title = " ".join(unescape(attr.group(1) if attr else body).split()) or body
             if title and title not in news_titles:
                 news_titles.append(title)
-        pages.append((titles[number], news_titles, urljoin(base, image_match.group(1))))
+        heading = re.search(r"<h1[^>]*>(.*?)</h1>", page_html, re.S)
+        section = " ".join(re.sub(r"<[^>]+>", "", heading.group(1)).split()) if heading else ""
+        section = re.sub(r"^第\s*\d+\s*版[：:]\s*", "", section)
+        label = f"{number:02d} {section}".strip() if section else titles[number]
+        pages.append((label, news_titles, resource))
     return pages or None
+
+
+async def downloadInsecureNodeEdition(d, paper_name, prefix, template):
+    """证书已过期但内容可用的方正 node 来源（仅该来源关闭证书校验）。"""
+    async def fetch_pages(session, day):
+        return await layoutNodePages(session, _template_url(template, day), r'href="([^"]+\.pdf)"')
+
+    await downloadPdfEdition(d, paper_name, fetch_pages, insecure=True)
+
+
+async def downloadSichuanDaily(d):
+    await downloadImageEdition(d, "四川日报", "scrb", sichuanPages)
 
 
 async def yunnanDataPages(session, d, origin):
@@ -3989,12 +4000,8 @@ async def downloadJjjcb(d):
         await mergeFiles(os.path.join(day_dir, _editionPdf("中国纪检监察报", day)), files)
 
 
-async def ccrbPages(session, d):
-    """长春日报：单页列出全部版面的 PDF 与文章标题。"""
-    url = (
-        f"https://epaper.changchunews.cn/ccrb/column/"
-        f"{d.year:04}{d.month:02}/{d.day:02}/col01.html"
-    )
+async def h3ClassPages(session, url):
+    """方正 h3.h3Class + ul.ulClass 版面页：版名、每版 PDF 与文章标题。"""
     async with session.get(url) as resp:
         if resp.status == 404:
             return None
@@ -4002,7 +4009,7 @@ async def ccrbPages(session, d):
         html = await resp.text()
     pages = []
     for block in re.finditer(
-        r'<h3 class="h3Class" data-pdfUrl="([^"]+)">.*?(\d+)版：([^<]*).*?</h3>\s*'
+        r'<h3 class="h3Class" data-pdfUrl="([^"]+)">.*?(\d+[A-Za-z]*)版：([^<]*).*?</h3>\s*'
         r'<ul[^>]*>(.*?)</ul>',
         html,
         re.S,
@@ -4017,6 +4024,28 @@ async def ccrbPages(session, d):
                 titles.append(title)
         pages.append((f"{number} {name.strip()}", titles, pdf))
     return pages or None
+
+
+async def downloadCcwb(d):
+    await downloadPdfEdition(d, "长春晚报", lambda session, day: ccrbPages(session, day, "ccwb", "B"))
+
+
+async def ccrbPages(session, d, paper="ccrb", suffix=""):
+    """长春日报/长春晚报：单页列出全部版面的 PDF 与文章标题（晚报版面名带 B 后缀）。"""
+    url = (
+        f"https://epaper.changchunews.cn/{paper}/column/"
+        f"{d.year:04}{d.month:02}/{d.day:02}/col01{suffix}.html"
+    )
+    return await h3ClassPages(session, url)
+
+
+async def suizhouPages(session, d):
+    """随州日报：col01 页列出全部版面的 PDF 与文章标题。"""
+    return await h3ClassPages(session, f"https://epaper.suiw.cn/column/{d.year:04}{d.month:02}/{d.day:02}/col01.html")
+
+
+async def downloadSuizhou(d):
+    await downloadPdfEdition(d, "随州日报", lambda session, day: suizhouPages(session, day))
 
 
 async def downloadCcrb(d):
@@ -4162,6 +4191,122 @@ async def zgsybPages(session, d):
 
 async def downloadZgsyb(d):
     await downloadImageEdition(d, "中国石油报", "zgsyb", zgsybPages)
+
+
+SINOPEC_BASE = "http://enews.sinopecnews.com.cn"
+
+
+async def sinopecPages(session, d):
+    """中国石化报：头版是 node_2，逐版探测，每版一张整版图。"""
+    base = f"{SINOPEC_BASE}/zgshb/html/{d.year:04}-{d.month:02}/{d.day:02}"
+    pages = []
+    misses = 0
+    for number in range(2, 101):
+        url = f"{base}/node_{number}.htm"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                misses += 1
+                if misses >= 2:
+                    break
+                continue
+            misses = 0
+            resp.raise_for_status()
+            html = await resp.text()
+        image = re.search(r'src=["\']?([^"\' >]*images/[^"\' >]+\.jpg)', html)
+        if not image:
+            continue
+        pages.append((f"第{number - 1:02d}版", [], urljoin(url, image.group(1))))
+    return pages or None
+
+
+async def downloadSinopec(d):
+    await downloadImageEdition(d, "中国石化报", "zgshb", sinopecPages)
+
+
+SHEHUI_BASE = "https://epaper.shehuiwang.cn"
+
+
+async def shehuiPages(session, d):
+    """中国社会报：pub_index 跳到头版，版面页 stage4 列出全天版面，每版一张整版图。"""
+    index = f"{SHEHUI_BASE}/epaper/zgshb/{d.year:04}/{d.month:02}/{d.day:02}/pub_index.html"
+    async with session.get(index) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    refresh = re.search(r'URL=([^" >]+)', html)
+    if not refresh:
+        return None
+    first_url = urljoin(index, refresh.group(1))
+    async with session.get(first_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        first_html = await resp.text()
+    select = re.search(r'<select id="stage4".*?</select>', first_html, re.S)
+    if not select:
+        return None
+    pages = []
+    for match in re.finditer(r'<option[^>]*value="([^"]+\.shtml)"', select.group(0)):
+        url = urljoin(first_url, match.group(1))
+        page_dir, page_file = url.rsplit("/", 1)
+        page_id = page_file.removesuffix(".shtml")
+        code = page_dir.rsplit("/", 1)[-1]
+        pages.append((f"第{code}版", [], f"{page_dir}/s_{page_id}_B.jpg"))
+    return pages or None
+
+
+async def downloadShehui(d):
+    await downloadImageEdition(d, "中国社会报", "zgshb_sh", shehuiPages)
+
+
+CPD_BASE = "https://epaper.cpd.com.cn/szb/wwwcpd_9/dzb_16465"
+
+
+async def cpdPages(session, d, paper):
+    """人民公安报/交通安全周刊：日期目录跳到期次目录，期次页列出各版，每版一张整版图。"""
+    date_url = f"{CPD_BASE}/{paper}/{d.year:04}/{d.year:04}_{d.month:02}_{d.day:02}/"
+    async with session.get(date_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    redirect = re.search(r"location\.href=['\"]([^'\"]+)['\"]", html)
+    if not redirect:
+        return None
+    issue_url = urljoin(date_url, redirect.group(1))
+    async with session.get(issue_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        issue_html = await resp.text()
+    pages = []
+    seen = set()
+    for match in re.finditer(
+        r'<a[^>]+href="([^"]+_\d{4}_\d{2}_\d{2}_\d+/)"[^>]*>\s*第(\d+)版\s*([^<]*)</a>',
+        issue_html,
+    ):
+        edition_url = urljoin(issue_url, match.group(1))
+        if edition_url in seen:
+            continue
+        seen.add(edition_url)
+        number = int(match.group(2))
+        name = match.group(3).strip().strip("'+").strip()
+        async with session.get(edition_url) as resp:
+            if resp.status == 404:
+                continue
+            resp.raise_for_status()
+            edition_html = await resp.text()
+        image = re.search(r'<img[^>]+src="([^"]+)"[^>]*usemap="#PagePicMap', edition_html)
+        if not image:
+            continue
+        label = f"第{number:02d}版" + (f" {name}" if name else "")
+        pages.append((label, [], urljoin(edition_url, image.group(1))))
+    return pages or None
+
+
+async def downloadCpd(d, paper, name, prefix):
+    await downloadImageEdition(d, name, prefix, lambda session, day: cpdPages(session, day, paper))
 
 
 async def cmrnnPages(session, d):
@@ -4428,7 +4573,7 @@ async def _bzQuery(session, base, index, query, identity):
         return await resp.json(content_type=None)
 
 
-async def bzPlatformPages(session, d, base, fallback=None):
+async def bzPlatformPages(session, d, base, fallback=None, column_id=1):
     """方正 bz 平台（中国中医药报、中华合作时报、中国自然资源报）：
     游客登录后按日期查询版面与文章；接口不可用时用 fallback 模板逐版探测。"""
     stamp = f"{d.year:04}{d.month:02}{d.day:02}"
@@ -4460,7 +4605,7 @@ async def bzPlatformPages(session, d, base, fallback=None):
         "from": 0,
         "size": 999,
         "query": {"bool": {"must": [
-            {"term": {"columns.id": 1}},
+            {"term": {"columns.id": column_id}},
             {"term": {"bzDate_date_sore": target}},
         ]}},
         "sort": [{"pageIndex_int_sore": {"order": "asc"}}],
@@ -4480,7 +4625,7 @@ async def bzPlatformPages(session, d, base, fallback=None):
                 "from": 0,
                 "size": 999,
                 "query": {"bool": {"must": [
-                    {"term": {"columns.id": 1}},
+                    {"term": {"columns.id": column_id}},
                     {"term": {"pageId_no_analyzer_sore": page_id}},
                 ]}},
                 "sort": [{"articleIndex_int_sore": {"order": "asc"}}],
@@ -4536,9 +4681,9 @@ async def zgzyybPages(session, d):
     )
 
 
-async def downloadBzPlatform(d, paper_name, prefix, base):
+async def downloadBzPlatform(d, paper_name, prefix, base, column_id=1):
     await downloadPdfEdition(
-        d, paper_name, lambda session, day: bzPlatformPages(session, day, base)
+        d, paper_name, lambda session, day: bzPlatformPages(session, day, base, column_id=column_id)
     )
 
 
@@ -5102,6 +5247,10 @@ async def ybrbPages(session, d):
     return pages or None
 
 
+async def downloadDeyangDaily(d):
+    await downloadImageEdition(d, "德阳日报", "dyrb_sc", lambda session, day: ybPages(session, day, "428"))
+
+
 async def downloadYbrb(d):
     await downloadImageEdition(d, "延边日报", "ybrb", ybrbPages)
 
@@ -5355,6 +5504,595 @@ async def bzrbPages(session, d):
     return await probePages(session, f"https://paper.bzrb.net/bzrb/{stamp}//{{page02}}.pdf")
 
 
+MASSJZT_BASE = "http://epaper.massjzt.cn"
+
+
+async def massJztPages(session, d, paper):
+    """马鞍山日报/皖江晚报：版面页互不链接，按 node_1、2… 探测，每版取整版图。"""
+    base = f"{MASSJZT_BASE}/{paper}/PC/layout/{d.year:04}{d.month:02}/{d.day:02}"
+    pages = []
+    misses = 0
+    for number in range(1, 101):
+        url = f"{base}/node_{number}.html"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                misses += 1
+                if misses >= 2:
+                    break
+                continue
+            misses = 0
+            resp.raise_for_status()
+            html = await resp.text()
+        image = re.search(r'src="(\.\./\.\./\.\./pic/[^"]+\.jpg[^"]*)"', html)
+        if not image:
+            continue
+        pages.append((f"第{number:02d}版", [], urljoin(url, image.group(1))))
+    return pages or None
+
+
+CNJJWB_BASE = "https://www.cnjjwb.com"
+
+
+async def cnjjwbPages(session, d):
+    """经济晚报：日期页给出各版块与文章列表；文章页含该版 PDF，按版去重合并。"""
+    index_url = (
+        f"{CNJJWB_BASE}/index.php?s=szb&c=home&m=index"
+        f"&date={d.year}-{d.month}-{d.day}"
+    )
+    async with session.get(index_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    pages = []
+    seen = set()
+    for chunk in html.split('<div class="page-title-item')[1:]:
+        title_match = re.search(r'class="ellipsis title-text"><a[^>]*>([^<]+)</a>', chunk)
+        first_article = re.search(r'<a\s+href="([^"]*szb_content[^"]*)"', chunk)
+        if not title_match or not first_article:
+            continue
+        article_url = urljoin(CNJJWB_BASE + "/", first_article.group(1).replace("&amp;", "&"))
+        async with session.get(article_url) as resp:
+            if resp.status != 200:
+                continue
+            article_html = await resp.text()
+        pdf = re.search(r'href="([^"]+\.pdf)"', article_html)
+        if not pdf:
+            continue
+        pdf_url = urljoin(article_url, pdf.group(1))
+        if pdf_url in seen:
+            continue
+        seen.add(pdf_url)
+        titles = []
+        list_part = chunk.split('title-list', 1)[-1]
+        for item in re.findall(r"<a[^>]*>(.*?)</a>", list_part, re.S):
+            title = " ".join(re.sub(r"<[^>]+>", "", item).split())
+            if title and title not in titles:
+                titles.append(title)
+        pages.append((title_match.group(1).strip(), titles, pdf_url))
+    return pages or None
+
+
+async def downloadCnjjwb(d):
+    await downloadPdfEdition(d, "经济晚报", lambda session, day: cnjjwbPages(session, day))
+
+
+XYWB_BASE = "https://xywb.jjxw.cn/publish/xywb147/html"
+
+
+async def xywbPages(session, d):
+    """浔阳晚报：sec 页面列出各版，版面图为 package 路径（PDF 需登录）。"""
+    base = f"{XYWB_BASE}/{d.year:04}-{d.month:02}/{d.day:02}"
+    async with session.get(f"{base}/sec_000001.html") as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    secs = sorted({int(number) for number in re.findall(r"sec_(\d+)\.html", html)})
+    pages = []
+    for number in secs:
+        url = f"{base}/sec_{number:06d}.html"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                continue
+            page_html = await resp.text()
+        image = re.search(r'src="(/\./package/[^"]+\.jpg)"', page_html)
+        if not image:
+            continue
+        path = image.group(1).replace("/./", "/", 1)
+        pages.append((f"第{number:02d}版", [], f"https://xywb.jjxw.cn{path}"))
+    return pages or None
+
+
+async def downloadXywb(d):
+    await downloadImageEdition(d, "浔阳晚报", "xywb", lambda session, day: xywbPages(session, day))
+
+
+KF_BASE = "https://epaper.kf.cn"
+
+
+async def kfPages(session, d, paper):
+    """开封日报/汴梁晚报：data.js 给出各版图片、版名与文章标题。"""
+    url = f"{KF_BASE}/paper/{paper}/{d.year:04}-{d.month:02}-{d.day:02}/data.js"
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        text = await resp.text()
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end <= start:
+        return None
+    try:
+        data = json.loads(text[start:end + 1])
+    except ValueError:
+        return None
+    pages = []
+    for page in data or []:
+        image = page.get("imgSrc")
+        if not image:
+            continue
+        titles = []
+        for area in page.get("areaList") or []:
+            title = " ".join((area.get("title") or "").split())
+            if title and title not in titles:
+                titles.append(title)
+        label = (page.get("catalog") or "").strip() or "版面"
+        pages.append((label, titles, urljoin(KF_BASE + "/", image)))
+    return pages or None
+
+
+async def downloadKfrb(d):
+    await downloadImageEdition(d, "开封日报", "kfrb", lambda session, day: kfPages(session, day, "kfrb"))
+
+
+async def downloadBlwb(d):
+    await downloadImageEdition(d, "汴梁晚报", "blwb", lambda session, day: kfPages(session, day, "blwb"))
+
+
+JZWB_BASE = "http://www.hbjzrb.com/wb/html"
+
+
+async def jzwbPages(session, d):
+    """荆州晚报：nbs.D 版面页只链接下一版，按 A001、A002… 顺序探测，每版取首个 PDF。"""
+    base = f"{JZWB_BASE}/{d.year:04}-{d.month:02}/{d.day:02}"
+    pages = []
+    misses = 0
+    for number in range(1, 101):
+        url = f"{base}/nbs.D421000jzwb_A{number:03d}.htm"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                misses += 1
+                if misses >= 2:
+                    break
+                continue
+            misses = 0
+            resp.raise_for_status()
+            html = await resp.text()
+        pdf = re.search(r'href="?([^"\s>]+\.pdf)', html)
+        if not pdf:
+            continue
+        pages.append((f"第{number:02d}版", [], urljoin(url, pdf.group(1))))
+    return pages or None
+
+
+async def downloadJzwbHb(d):
+    await downloadPdfEdition(d, "荆州晚报", lambda session, day: jzwbPages(session, day))
+
+
+SHIYAN_BASE = "https://{paper}.10yan.com"
+
+
+async def shiyanPages(session, d, paper):
+    """十堰日报/十堰晚报：首页版面导航给出各版链接，版面页含 PDF 与新闻标题。"""
+    origin = f"https://{paper}.10yan.com"
+    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+    async with session.get(f"{origin}/?DateChange={stamp}") as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    nav = re.search(r"id=bmdh_txt[^>]*>(.*?)</div>", html, re.S)
+    if not nav:
+        return None
+    pages = []
+    seen = set()
+    for anchor in re.finditer(
+        r'<a href="(\?DateChange=\d+&PageChange=([A-Z0-9]+))"[^>]*>([^<]*)</a>', nav.group(1)
+    ):
+        href, code, label = anchor.group(1), anchor.group(2), " ".join(anchor.group(3).split())
+        if code in seen:
+            continue
+        seen.add(code)
+        page_url = urljoin(origin + "/", href)
+        async with session.get(page_url) as resp:
+            if resp.status != 200:
+                continue
+            page_html = await resp.text()
+        pdf = re.search(r'href="([^"]+\.pdf)"', page_html) or re.search(
+            r"(/uploadfiles/[^\"' ]+\.pdf)", page_html
+        )
+        pdf_url = (
+            urljoin(page_url, pdf.group(1))
+            if pdf
+            else f"{origin}/uploadfiles/{paper}/{stamp}/{stamp}{code}.pdf"
+        )
+        async with session.head(pdf_url) as resp:
+            if resp.status != 200:
+                # 个别版面的 PDF 缺失，回退整版图。
+                image = re.search(r"(/uploadfiles/[^\"' ]+Z_\d+[A-Z0-9]+\.jpg)", page_html)
+                if not image:
+                    continue
+                pdf_url = urljoin(page_url, image.group(1))
+        titles = []
+        main = re.search(r'<div class="main_text" id="main0">(.*?)</div>', page_html, re.S)
+        if main:
+            for item in re.findall(r"<a[^>]*>(.*?)</a>", main.group(1), re.S):
+                title = " ".join(re.sub(r"<[^>]+>", "", item).split())
+                if title and title not in titles:
+                    titles.append(title)
+        pages.append((label or f"第{len(pages) + 1:02d}版", titles, pdf_url))
+    return pages or None
+
+
+async def downloadShiyanDaily(d):
+    await downloadImageEdition(
+        d, "十堰日报", "syrb_sy", lambda session, day: shiyanPages(session, day, "syrb")
+    )
+
+
+async def downloadShiyanEvening(d):
+    await downloadImageEdition(
+        d, "十堰晚报", "sywb_sy", lambda session, day: shiyanPages(session, day, "sywb")
+    )
+
+
+SHANWEI_BASE = "http://epaper.shanweinews.net"
+SHANWEI_SITE = "2A90839E2034DF53854DA912D5496033"
+SHANWEI_VIEWER = f"{SHANWEI_BASE}/u/res/skin/epaper/htm/szb.html?siteid={SHANWEI_SITE}"
+
+
+async def shanweiIssueId(session, d):
+    """ajaxList?issue 按日期返回期号（需先访问查看器拿到 WAF cookie）。"""
+    date = f"{d.year:04}-{d.month:02}-{d.day:02}"
+    async with session.post(
+        f"{SHANWEI_BASE}/u/epaper/issue/{SHANWEI_SITE}/ajaxList?issue",
+        data={"issue_time": date, "issueid": ""},
+        headers={"X-Requested-With": "XMLHttpRequest", "Referer": SHANWEI_VIEWER},
+    ) as resp:
+        if resp.status != 200:
+            return ""
+        data = await resp.json(content_type=None)
+    return (data or {}).get("ISSUE_ID") or ""
+
+
+async def shanweiPages(session, d):
+    """汕尾日报：查看器 cookie → 日期查期号 → 版面列表（版名与版面图）。"""
+    async with session.get(SHANWEI_VIEWER) as resp:
+        if resp.status != 200:
+            return None
+        await resp.read()
+    issue_id = await shanweiIssueId(session, d)
+    if issue_id in ("", "0"):
+        return None
+    async with session.post(
+        f"{SHANWEI_BASE}/u/epaper/page/{issue_id}/ajaxList?pages=",
+        headers={"X-Requested-With": "XMLHttpRequest", "Referer": SHANWEI_VIEWER},
+    ) as resp:
+        if resp.status != 200:
+            return None
+        entries = await resp.json(content_type=None)
+    pages = []
+    for entry in sorted(entries or [], key=lambda item: int(item.get("page_number") or 0)):
+        location = entry.get("page_image_location") or ""
+        if not location:
+            continue
+        pages.append(
+            (entry.get("page_name") or f"第{len(pages) + 1:02d}版", [], SHANWEI_BASE + location)
+        )
+    return pages or None
+
+
+async def downloadShanweiDaily(d):
+    await downloadImageEdition(
+        d, "汕尾日报", "swrb", lambda session, day: shanweiPages(session, day)
+    )
+
+
+ZQSB_BASE = "https://epaper.cs.com.cn/zgzqb/html"
+
+
+async def zqsbPages(session, d):
+    """中国证券报：nbs.D 版面页只链接下一版，按 A01、A02… 探测，每版取第 N 个 PDF。"""
+    base = f"{ZQSB_BASE}/{d.year:04}-{d.month:02}/{d.day:02}"
+    pages = []
+    misses = 0
+    for number in range(1, 101):
+        url = f"{base}/nbs.D110000zgzqb_A{number:02d}.htm"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                misses += 1
+                if misses >= 2:
+                    break
+                continue
+            misses = 0
+            resp.raise_for_status()
+            html = await resp.text()
+        pdfs = re.findall(r'href="?([^"\s>]+\.pdf)', html)
+        if not pdfs:
+            continue
+        pdf = pdfs[number - 1] if number - 1 < len(pdfs) else pdfs[0]
+        pages.append((f"第{number:02d}版", [], urljoin(url, pdf)))
+    return pages or None
+
+
+async def downloadZgzqb(d):
+    await downloadPdfEdition(d, "中国证券报", lambda session, day: zqsbPages(session, day))
+
+
+ZGZLB_BASE = "https://zgzlb.183read.cc"
+
+
+async def zlPages(session, d):
+    """中国质量报（183read）：日期页给出各版 p 参数，版面页含整版图地址（需 Referer）。"""
+    async with session.get(
+        f"{ZGZLB_BASE}/?y={d.year:04}&m={d.month:02}&d={d.day:02}"
+    ) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    entries = []
+    seen = set()
+    for match in re.finditer(r'<a href="/\?id=(\d+)&p=(\d+)">([^<]+)</a>', html):
+        media, page, label = match.groups()
+        if page in seen:
+            continue
+        seen.add(page)
+        entries.append((media, page, " ".join(label.split())))
+    pages = []
+    for media, page, label in entries:
+        async with session.get(f"{ZGZLB_BASE}/?id={media}&p={page}") as resp:
+            if resp.status != 200:
+                continue
+            page_html = await resp.text()
+        # 优先 1800 宽的 webp 原图，其次整版 jpg。
+        image = re.search(r'(?:src|href)="(https://images\.183read\.cc/[^"]+/1800/\d+\.webp)"', page_html)
+        if not image:
+            image = re.search(r'src="(https://images\.183read\.cc/[^"]+/image/\d+\.jpg)"', page_html)
+        if not image:
+            continue
+        titles = []
+        for match in re.finditer(
+            r'<a href="/art\.html\?id=\d+&p=' + re.escape(page) + r'&mid=\d+">(.*?)</a>',
+            page_html,
+            re.S,
+        ):
+            title = " ".join(unescape(re.sub(r"<[^>]+>", "", match.group(1))).split())
+            if title and title not in titles:
+                titles.append(title)
+        pages.append((label, titles, image.group(1)))
+    return pages or None
+
+
+async def downloadZgzlb(d):
+    await downloadImageEdition(
+        d,
+        "中国质量报",
+        "zgzlb",
+        lambda session, day: zlPages(session, day),
+        headers={"Referer": ZGZLB_BASE + "/"},
+    )
+
+
+NSHW_BASE = "http://ep.chinanshw.cn"
+
+
+async def nshwPages(session, d):
+    """中国农村信用合作报：按版号探测 /content/{Y-M}/{D}/{N}，每版有整版图与 PDF（优先 PDF）。"""
+    base = f"{NSHW_BASE}/content/{d.year:04}-{d.month:02}/{d.day:02}"
+    pages = []
+    misses = 0
+    for number in range(1, 51):
+        async with session.get(f"{base}/{number}") as resp:
+            if resp.status == 404:
+                misses += 1
+                if misses >= 2:
+                    break
+                continue
+            raw = await resp.read()
+        if len(raw) < 100:
+            misses += 1
+            if misses >= 2:
+                break
+            continue
+        misses = 0
+        html = raw.decode("gb18030", errors="replace")
+        title_match = re.search(r"<title>(.*?)</title>", html, re.S)
+        title = title_match.group(1).strip() if title_match else ""
+        name_match = re.search(r"第(\d+)版[：:]\s*([^_<]*)", title)
+        label = (
+            f"{int(name_match.group(1)):02d} {name_match.group(2).strip()}".strip()
+            if name_match
+            else f"第{number:02d}版"
+        )
+        image_match = re.search(r'src="(/Img/[^"]+\.jpg)[^"]*"', html)
+        if not image_match:
+            break
+        pdfs = re.findall(r"(/Img/[^\"'\s)]+\.pdf)", html)
+        if number <= len(pdfs):
+            resource = NSHW_BASE + pdfs[number - 1]
+        else:
+            resource = urljoin(NSHW_BASE + "/", image_match.group(1))
+        titles = []
+        for match in re.finditer(
+            r'<a\b[^>]*href="(/content/[^"]+/\d{6}\.html)"[^>]*>(.*?)</a>', html, re.S
+        ):
+            title = " ".join(unescape(re.sub(r"<[^>]+>", "", match.group(2))).split())
+            if title and title not in titles:
+                titles.append(title)
+        pages.append((label, titles, resource))
+    return pages or None
+
+
+async def downloadNshw(d):
+    await downloadImageEdition(d, "中国农村信用合作报", "nshw", lambda session, day: nshwPages(session, day))
+
+
+QS_API = "https://www.founderfx.cn/web/ebook"
+QS_ALBUM = 1731
+
+
+async def qsPages(session, d):
+    """求是：专辑列出各期，按日期取电子刊；版面图来自 img2，catalog 为文章目录。"""
+    async with session.get(f"{QS_API}/getAlbumById", params={"id": QS_ALBUM}) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        album = await resp.json(content_type=None)
+    issue = None
+    for entry in (album.get("data") or {}).get("ebookList") or []:
+        try:
+            when = datetime.datetime.fromtimestamp(
+                int(entry["publishDate"]) / 1000,
+                datetime.timezone(datetime.timedelta(hours=8)),
+            ).date()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if when == d:
+            issue = entry
+            break
+    if issue is None:
+        return None
+    catalog = issue.get("catalog") or {}
+    if isinstance(catalog, str):
+        try:
+            catalog = json.loads(catalog)
+        except ValueError:
+            catalog = {}
+    labels = {}
+    for entry in (catalog or {}).get("catalogList") or []:
+        page = entry.get("page")
+        label = " ".join((entry.get("label") or "").split())
+        if isinstance(page, int) and label:
+            labels.setdefault(page, []).append(label)
+    async with session.get(
+        f"{QS_API}/epaper/getDaYangByEpaperId", params={"id": issue.get("id"), "module": "ebook"}
+    ) as resp:
+        resp.raise_for_status()
+        dayang = await resp.json(content_type=None)
+    pages = []
+    for entry in sorted((dayang or {}).get("data") or [], key=lambda e: int(e.get("pageNo") or 0)):
+        number = int(entry.get("pageNo") or 0)
+        pic = (entry.get("picFile") or "").strip()
+        if not pic:
+            continue
+        image = pic if pic.startswith("http") else "https:" + pic
+        pages.append((f"第{number:02d}页", labels.get(number, []), image))
+    return pages or None
+
+
+async def downloadQs(d):
+    """求是：合并各页后只写目录书签（不写第 x 页，也没有二级书签）。"""
+    async with aiohttp.ClientSession(headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True) as session:
+        day, pages = await _recentPages("求是", lambda day: qsPages(session, day), d)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    files = await downloadImagePages(pages, day_dir, "qiushi")
+    writer = PdfWriter()
+    for _, labels, path in files:
+        first = len(writer.pages)
+        writer.append(path)
+        for label in labels:
+            writer.add_outline_item(title=label, page_number=first)
+    output = os.path.join(day_dir, _editionPdf("求是", day))
+    writer.write(output)
+    writer.close()
+
+
+async def readerIpPages(session, d, origin, epaper):
+    """中国政府采购报/中国财经报（IP 站）：getSZBDate 确认期次，findBmMenu 给出各版，
+    getBmDetail 给出文章标题（部分刊物为空）。"""
+    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+    slash = f"{d.year:04}/{d.month:02}/{d.day:02}"
+    async with session.post(
+        f"{origin}/reader/layout/getSZBDate.do", data={"sj": f"{d.year:04}-{d.month:02}"}
+    ) as resp:
+        if resp.status != 200:
+            return None
+        dates = await resp.json(content_type=None)
+    if slash not in (dates or []):
+        return None
+    async with session.post(
+        f"{origin}/reader/layout/findBmMenu.do", data={"docPubTime": stamp}
+    ) as resp:
+        if resp.status != 200:
+            return None
+        menu = await resp.json(content_type=None)
+    if not isinstance(menu, list):
+        return None
+    pages = []
+    for entry in menu:
+        bc = str(entry.get("BC") or "").strip()
+        pdf = (entry.get("PDPATH") or "").strip()
+        variants = entry.get("BM_JPG_URL") or {}
+        image = (
+            variants.get("JPPATH_ZT")
+            or variants.get("JPPATH_BZT")
+            or entry.get("JPPATH")
+            or ""
+        ).strip()
+        if not bc or not (pdf or image):
+            continue
+        async with session.post(
+            f"{origin}/reader/layout/getBmDetail.do", data={"bc": bc, "docpubtime": slash}
+        ) as resp:
+            detail = []
+            if resp.status == 200:
+                try:
+                    detail = await resp.json(content_type=None)
+                except ValueError:
+                    detail = []
+        titles = []
+        for item in detail if isinstance(detail, list) else []:
+            title = " ".join((item.get("DOCTITLE") or "").split())
+            if title and title not in titles:
+                titles.append(title)
+        pages.append((bc, titles, urljoin(f"{origin}/{epaper}/", pdf or image)))
+    return pages or None
+
+
+async def downloadReaderIp(d, paper_name, code, origin, epaper):
+    await downloadImageEdition(
+        d, paper_name, code, lambda session, day: readerIpPages(session, day, origin, epaper)
+    )
+
+
+async def downloadCgpIp(d):
+    await downloadImageEdition(
+        d, "中国政府采购报", "cgp_ip",
+        lambda session, day: readerIpPages(session, day, "http://114.118.9.73:81", "zcb/epaper"),
+    )
+
+
+async def downloadCjbIp(d):
+    await downloadImageEdition(
+        d, "中国财经报", "cjb_ip",
+        lambda session, day: readerIpPages(session, day, "http://114.118.9.73", "epaper"),
+    )
+
+
+async def downloadMasrb(d):
+    await downloadImageEdition(
+        d, "马鞍山日报", "masrb", lambda session, day: massJztPages(session, day, "masrb")
+    )
+
+
+async def downloadWjwb(d):
+    await downloadImageEdition(
+        d, "皖江晚报", "wjwb", lambda session, day: massJztPages(session, day, "wjwb")
+    )
+
+
 async def downloadBzrb(d):
     await downloadPdfEdition(d, "滨州日报", bzrbPages)
 
@@ -5438,6 +6176,80 @@ async def downloadJxfzb(d):
         d, "新法治报", "jxfzb", lambda session, day: jxPages(session, day, "新法治报", "xfzb"),
         ssl_context=_weakTlsContext(),
     )
+
+
+JYB_SITE = "https://paper.jyb.cn"
+JYB_BASE = f"{JYB_SITE}/zgjyb"
+
+
+async def _jybProbe(session, url, referer, attempts=2, retry_delay=15):
+    for attempt in range(attempts):
+        async with session.get(url, headers={"Range": "bytes=0-0", "Referer": referer}) as resp:
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            if resp.status in (200, 206) and content_type.startswith("image/"):
+                await resp.content.read(1)
+                return True
+        if attempt + 1 < attempts:
+            await asyncio.sleep(retry_delay)
+    return False
+
+
+async def jybPages(session, d):
+    """中国教育报：版面页列出全部版面，整版图为 resfile/{ym}/{day}/{NN}/zgjyb-{stamp}-{NNN}.jpg。
+
+    站点要求 ASP.NET 会话（见 downloadZgjyb），且对连续请求限速，因此逐版探测。
+    """
+    index = f"{JYB_BASE}/html/{d.year:04}-{d.month:02}/{d.day:02}/node_1.htm?v=1"
+    async with session.get(index) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    editions = []
+    seen = set()
+    for match in re.finditer(
+        r'<a[^>]+href="(node_\d+\.htm)"[^>]*>\s*第\s*(\d+)\s*版[：:]\s*([^<]*)</a>', html
+    ):
+        node, number, name = match.groups()
+        number = int(number)
+        if number in seen:
+            continue
+        seen.add(number)
+        label = f"第{number:02d}版"
+        if name.strip():
+            label += f" {name.strip()}"
+        editions.append((number, label, urljoin(index, node)))
+    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+    pages = []
+    for number, label, node_url in editions:
+        image = (
+            f"{JYB_BASE}/resfile/{d.year:04}-{d.month:02}/{d.day:02}/"
+            f"{number:02d}/zgjyb-{stamp}-{number:03d}.jpg"
+        )
+        if await _jybProbe(session, image, node_url):
+            pages.append((label, [], image))
+        await asyncio.sleep(2)
+    return pages or None
+
+
+async def downloadZgjyb(d):
+    # 站点只提供 AES128-SHA 等旧式套件，且整版图需要 ASP.NET 会话。
+    context = _weakTlsContext()
+    connector = aiohttp.TCPConnector(ssl=context)
+    async with aiohttp.ClientSession(
+        headers={"User-Agent": BROWSER_USER_AGENT}, trust_env=True, connector=connector
+    ) as session:
+        async with session.get(f"{JYB_SITE}/common/top.aspx") as resp:
+            await resp.read()
+        day, pages = await _recentPages("中国教育报", lambda day: jybPages(session, day), d)
+        cookie = "; ".join(f"{item.key}={item.value}" for item in session.cookie_jar)
+    day_dir = _dateDir(day)
+    os.makedirs(day_dir, exist_ok=True)
+    referer = f"{JYB_BASE}/html/{day.year:04}-{day.month:02}/{day.day:02}/node_1.htm?v=1"
+    files = await downloadImagePages(
+        pages, day_dir, "zgjyb", {"Cookie": cookie, "Referer": referer}, context, delay=3
+    )
+    await mergeFiles(os.path.join(day_dir, _editionPdf("中国教育报", day)), files)
 
 
 async def hrbPages(session, d):
@@ -5943,7 +6755,7 @@ def xinairSignParams(sid):
     return headers, device, src_key
 
 
-async def xinairPages(session, d, sid, cid):
+async def xinairPages(session, d, sid, cid, api=XINAIR_BASE):
     """西宁晚报（newaircloud）：先取 authtoken，再按日期取各版整版图与文章标题。
 
     sign = sha1(srcKey + 参数值拼接 + deviceID + source [+ authtoken])。
@@ -5953,7 +6765,7 @@ async def xinairPages(session, d, sid, cid):
     sign = hashlib.sha1((src_key + device + XINAIR_SOURCE).encode()).hexdigest()
     token_data = None
     async with session.post(
-        f"{XINAIR_BASE}/api/getAppToken",
+        f"{api}/getAppToken",
         data={"sid": sid, "deviceID": device, "source": XINAIR_SOURCE, "sign": sign},
         headers=headers,
     ) as resp:
@@ -5978,7 +6790,7 @@ async def xinairPages(session, d, sid, cid):
         "sign": layout_sign,
     }
     async with session.get(
-        f"{XINAIR_BASE}/api/getLayoutsDy", params=params, headers={**headers, "authtoken": token}
+        f"{api}/getLayoutsDy", params=params, headers={**headers, "authtoken": token}
     ) as resp:
         if resp.status == 404:
             return None
@@ -5989,8 +6801,12 @@ async def xinairPages(session, d, sid, cid):
         image = layout.get("picUrl")
         if not image:
             continue
-        # 图片服务支持 @{宽度}w 后缀，取 2000 宽的更高清版本。
-        image = f"{image}@2000w"
+        # 图片服务支持 @{宽度}w 后缀：按版面逻辑宽度取图，至少 2000 宽。
+        try:
+            target = max(int(layout.get("width") or 0), 2000)
+        except (TypeError, ValueError):
+            target = 2000
+        image = f"{image}@{target}w"
         label = " ".join(
             part for part in ((layout.get("layoutName") or "").strip(), (layout.get("name") or "").strip()) if part
         ) or "版面"
@@ -6001,6 +6817,17 @@ async def xinairPages(session, d, sid, cid):
                 titles.append(title)
         pages.append((label, titles, image))
     return pages or None
+
+
+async def downloadZgysb(d):
+    await downloadImageEdition(
+        d,
+        "中国艺术报",
+        "zgysb",
+        lambda session, day: xinairPages(
+            session, day, "zgysb", "10228", api="https://app.art1995.cn/api"
+        ),
+    )
 
 
 async def downloadXiningEvening(d):
@@ -6257,8 +7084,162 @@ async def whnewsPages(session, d):
     return [(f"第{index:02d}版", [], image) for index, image in enumerate(images, 1)]
 
 
+FOUNDERFX_API = "https://www.founderfx.cn/web/ebook"
+
+
+async def ybPages(session, d, baozhi_id="110"):
+    """宜宾日报（方正电子报刊云）：期刊列表按期，getOneEpaper 给出各版图片与目录。"""
+    async with session.get(
+        f"{FOUNDERFX_API}/baozhi/getEpapersByBaoZhiId", params={"id": baozhi_id, "yearStr": d.year}
+    ) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        listing = await resp.json(content_type=None)
+    target = f"{d.year:04}{d.month:02}{d.day:02}"
+    issue = None
+    for entry in (listing or {}).get("data") or []:
+        millis = entry.get("publishDate")
+        if not isinstance(millis, (int, float)):
+            continue
+        when = datetime.datetime.fromtimestamp(
+            millis / 1000, datetime.timezone(datetime.timedelta(hours=8))
+        ).date()
+        if when == d:
+            issue = entry
+            break
+    if issue is None:
+        return None
+    async with session.get(f"{FOUNDERFX_API}/epaper/getOneEpaper", params={"id": issue.get("id")}) as resp:
+        resp.raise_for_status()
+        one = await resp.json(content_type=None)
+    data = (one or {}).get("data") or {}
+    path = data.get("path") or ""
+    page_number = int(data.get("pageNumber") or 0)
+    if not path or not page_number:
+        return None
+    if path.startswith("//"):
+        path = "https:" + path
+    catalog = data.get("catalog") or {}
+    if isinstance(catalog, str):
+        try:
+            catalog = json.loads(catalog)
+        except ValueError:
+            catalog = {}
+    labels = {}
+    for group in (catalog or {}).get("catalogList") or []:
+        for item in group.get("children") or []:
+            page = item.get("page")
+            label = " ".join((item.get("label") or "").split())
+            if isinstance(page, int) and label:
+                labels.setdefault(page, []).append(label)
+    async with session.get(
+        f"{FOUNDERFX_API}/epaper/getDaYangByEpaperId", params={"id": issue.get("id"), "module": "epaper"}
+    ) as resp:
+        resp.raise_for_status()
+        dayang = await resp.json(content_type=None)
+    entries = sorted((dayang or {}).get("data") or [], key=lambda e: int(e.get("pageNo") or 0))
+    if not any(labels.values()):
+        # catalog 为空时，逐版用 getEpaperXYList 的文章标题。
+        for entry in entries:
+            dayang_id = entry.get("id")
+            if not dayang_id:
+                continue
+            async with session.get(
+                f"{FOUNDERFX_API}/epaperXY/getEpaperXYList", params={"dayangId": dayang_id}
+            ) as resp:
+                if resp.status != 200:
+                    continue
+                xy = await resp.json(content_type=None)
+            number = int(entry.get("pageNo") or 0)
+            for item in (xy or {}).get("data") or []:
+                title = " ".join((item.get("title") or "").split())
+                if title and title not in labels.setdefault(number, []):
+                    labels[number].append(title)
+    pages = []
+    for entry in entries:
+        number = int(entry.get("pageNo") or 0)
+        pdf = (entry.get("pdfFile") or "").strip()
+        pic = (entry.get("picFile") or "").strip()
+        if pdf:
+            resource = "https://img.founderfx.cn/" + pdf.lstrip("/")
+        elif pic:
+            resource = pic if pic.startswith("http") else "https:" + pic
+        else:
+            continue
+        pages.append((f"第{number:02d}版", labels.get(number, []), resource))
+    return pages or None
+
+
+async def downloadYbrb(d):
+    await downloadImageEdition(d, "宜宾日报", "ybrb_yb", lambda session, day: ybPages(session, day))
+
+
 async def downloadWhrb(d):
     await downloadImageEdition(d, "威海日报", "whrb", lambda session, day: whnewsPages(session, day))
+
+
+NANCHONG_BASE = "http://www.cnncw.cn"
+
+
+async def nanchongPages(session, d, host, paper):
+    """南充日报/南充晚报：{date}-{pageno}.json 给出各版 PDF、整版图与文章标题。
+
+    PDF 不可下载时回退 pageimage。
+    """
+    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+    root = f"http://{host}/upload/{paper}/{stamp}"
+
+    async def fetch(pageno):
+        url = f"{root}/{stamp}-{pageno}.json"
+        async with session.get(url) as resp:
+            if resp.status == 404:
+                return None
+            resp.raise_for_status()
+            return await resp.json(content_type=None)
+
+    first = await fetch("A1")
+    if not first:
+        return None
+    layouts = first.get("layoutlist") or []
+    pages = []
+    pdf_ok = None
+    for layout in layouts:
+        pageno = (layout.get("pageno") or "").strip()
+        name = (layout.get("pagename") or "").strip()
+        if not pageno:
+            continue
+        data = first if pageno == "A1" else await fetch(pageno)
+        items = ((data or {}).get("infolist") or {}).get("list") or []
+        if not items:
+            continue
+        pdf = items[0].get("pdf") or ""
+        image = items[0].get("pageimage") or ""
+        if pdf and pdf_ok is None:
+            async with session.head(urljoin(root + "/", pdf)) as resp:
+                pdf_ok = resp.status == 200
+        resource = pdf if (pdf and pdf_ok) else image
+        if not resource:
+            continue
+        titles = []
+        for item in items:
+            title = " ".join((item.get("title") or "").split())
+            if title and title not in titles:
+                titles.append(title)
+        pages.append((name or pageno, titles, urljoin(root + "/", resource)))
+    return pages or None
+
+
+async def downloadNanchongDaily(d):
+    await downloadImageEdition(
+        d, "南充日报", "ncrb_sc", lambda session, day: nanchongPages(session, day, "xncrb.cnncw.cn", "ncrb")
+    )
+
+
+async def downloadNanchongEvening(d):
+    await downloadImageEdition(
+        d, "南充晚报", "ncwb_sc", lambda session, day: nanchongPages(session, day, "xncwb.cnncw.cn", "ncwb")
+    )
 
 
 CQLIVING_API = "https://gatewayapi.cqliving.com/cqliving-boot-zwy-pcnews/news/paper"
@@ -6338,6 +7319,79 @@ async def rcPages(session, d):
     )
 
 
+GYRM_BASE = "https://e.gyxww.cn/gyrm"
+
+
+async def gyrmPages(session, d):
+    """广元日报：版面列表页给出当日各版，版面页的 data-pdfUrl 按顺序列出全部 PDF。"""
+    index_url = f"{GYRM_BASE}/pc/index.html"
+    async with session.get(index_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    ymd = f"{d.year:04}{d.month:02}/{d.day:02}"
+    nodes = []
+    for match in re.finditer(r'href="(column/(\d{6})/(\d{2})/col[A-Z0-9]+\.html)"', html):
+        if f"{match.group(2)}/{match.group(3)}" != ymd:
+            return None
+        nodes.append(urljoin(index_url, match.group(1)))
+    pages = []
+    for ordinal, node in enumerate(nodes):
+        async with session.get(node) as resp:
+            if resp.status == 404:
+                continue
+            resp.raise_for_status()
+            page_html = await resp.text()
+        pdfs = re.findall(r'data-pdfUrl="([^"]+\.pdf)"', page_html)
+        if not pdfs:
+            continue
+        pdf = pdfs[ordinal] if ordinal < len(pdfs) else pdfs[0]
+        pages.append((f"第{ordinal + 1:02d}版", [], pdf))
+    return pages or None
+
+
+async def downloadGyrm(d):
+    await downloadPdfEdition(d, "广元日报", lambda session, day: gyrmPages(session, day))
+
+
+BZGD_BASE = "https://szb.bzgd.com/pc/html"
+
+
+async def bzrbPages(session, d):
+    """巴中日报：各版页面互不链接且内容相同，取 colA01；版面图按文件名序号对应版次。"""
+    url = f"{BZGD_BASE}/{d.year:04}{d.month:02}/{d.day:02}/colA01.html"
+    async with session.get(url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    editions = []
+    for match in re.finditer(r'data-edition="(A\d+)">([^<]+)<', html):
+        code = match.group(1)
+        name = re.sub(r"^[A-Z]?\d+版[：:]\s*", "", match.group(2).strip())
+        editions.append(f"{code} {name}".strip())
+
+    def prefix(image):
+        match = re.search(r"/(\d+)_", image)
+        return int(match.group(1)) if match else 0
+
+    images = sorted(
+        {image for image in re.findall(r"https://szb\.bzgd\.com/pc/pic/[^\"]+\.jpg", html)
+         if not image.endswith("_m.jpg")},
+        key=prefix,
+    )
+    pages = []
+    for index, image in enumerate(images):
+        label = editions[index] if index < len(editions) else f"第{index + 1:02d}版"
+        pages.append((label, [], image))
+    return pages or None
+
+
+async def downloadBzrb(d):
+    await downloadImageEdition(d, "巴中日报", "bzrb_sc", lambda session, day: bzrbPages(session, day))
+
+
 async def downloadRcb(d):
     await downloadImageEdition(d, "荣昌报", "rcb", lambda session, day: rcPages(session, day))
 
@@ -6391,12 +7445,13 @@ async def downloadCsgyb(d):
 
 
 XMB_BASE = "https://szb.farmer.com.cn/xmb/zgxmsyb"
+YYB_BASE = "https://szb.farmer.com.cn/yyb/zgyyb"
 
 
-async def xmbPages(session, d):
+async def farmerPages(session, d, base):
     """中国畜牧兽医报：data.json 给出每版 PDF 与版名（pageImg 仅 390×559 缩略图）。"""
     stamp = f"{d.year:04}{d.month:02}{d.day:02}"
-    data_url = f"{XMB_BASE}/html/{d.year:04}/{stamp}/data.json"
+    data_url = f"{base}/html/{d.year:04}/{stamp}/data.json"
     async with session.get(data_url) as resp:
         if resp.status == 404:
             return None
@@ -6410,7 +7465,7 @@ async def xmbPages(session, d):
         number = int(page.get("pageNo") or index)
         href = page.get("pageHref")
         page_url = (
-            f"{XMB_BASE}/html/{d.year:04}/{stamp}/{stamp}_{number}/{href}" if href else data_url
+            f"{base}/html/{d.year:04}/{stamp}/{stamp}_{number}/{href}" if href else data_url
         )
         titles = []
         for item in page.get("onePageArticleList") or []:
@@ -6422,20 +7477,312 @@ async def xmbPages(session, d):
     return pages or None
 
 
+SXRB_BASE = "https://epaper.sxrb.com"
+
+
+async def sxrbPages(session, d, paper):
+    """山西日报/山西晚报：方正 PC 版面。
+
+    版面标题与新闻标题取自 HTML（h3.h3Class 与 ul.ulClass），资源优先每版 PDF，
+    PDF 不可用时回退整版图。
+    """
+    index_url = f"{SXRB_BASE}/{paper}/pc/column/{d.year:04}{d.month:02}/{d.day:02}/col01.html"
+    async with session.get(index_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    images = []
+    for match in re.finditer(rf'src="(https://epaper\.sxrb\.com/{paper}/pc/pic/[^"]+\.jpg)"', html):
+        if match.group(1).endswith(("_m.jpg", "_s.jpg")):
+            continue
+        if match.group(1) not in images:
+            images.append(match.group(1))
+    entries = []
+    for block in re.finditer(
+        r'<h3 class="h3Class" data-pdfUrl="([^"]+)">(.*?)</h3>\s*<ul[^>]*>(.*?)</ul>', html, re.S
+    ):
+        pdf, title_html, list_html = block.groups()
+        title = " ".join(unescape(re.sub(r"<[^>]+>", " ", title_html)).split())
+        number = re.match(r"(\d+)版[：:]\s*(.*)", title)
+        label = f"{int(number.group(1)):02d} {number.group(2).strip()}" if number else title
+        titles = []
+        for span in re.findall(r"<span>(.*?)</span>", list_html, re.S):
+            article = " ".join(unescape(re.sub(r"<[^>]+>", " ", span)).split())
+            if article and article not in titles:
+                titles.append(article)
+        entries.append((label, titles, pdf))
+    if not entries:
+        return None
+    async with session.head(entries[0][2]) as resp:
+        if resp.status != 200:
+            entries = [
+                (label, titles, images[index] if index < len(images) else "")
+                for index, (label, titles, _) in enumerate(entries)
+            ]
+            entries = [entry for entry in entries if entry[2]]
+    return entries or None
+
+
+async def downloadTianshuiDaily(d):
+    # 版面页的 PDF 链接目前 404，取整版图。
+    await downloadIssueIndexEdition(
+        d, "天水日报", "tsrb",
+        lambda day: f"http://dzb.tsrb.com.cn/epaper/tsrb/content/{day.year:04}{day.month:02}{day.day:02}/IssueIndex.htm",
+        images=True,
+    )
+
+
+async def downloadYiliDaily(d):
+    # 版面页的 PDF 链接目前 404，取整版图。
+    await downloadIssueIndexEdition(
+        d, "伊犁日报", "ylrb",
+        lambda day: f"https://www.ylxw.com.cn/epaper/ylrb/content/{day.year:04}{day.month:02}{day.day:02}/IssueIndex.htm",
+        images=True,
+    )
+
+
+async def weifangPages(session, d, host):
+    """潍坊日报/晚报：IssueIndex → 头版；头版 HTML 的版次目录给出各版名称，逐版取 PDF。
+
+    版面页没有文章列表，因此只生成一级书签。
+    """
+    base = f"http://{host}.wfnews.com.cn/content/{d.year:04}{d.month:02}{d.day:02}"
+    index_url = f"{base}/IssueIndex.htm"
+    async with session.get(index_url) as resp:
+        if resp.status == 404:
+            return None
+        resp.raise_for_status()
+        html = await resp.text()
+    refresh = re.search(r"URL=([^\"'>]+)", html, re.I)
+    if not refresh:
+        return None
+    first_url = urljoin(index_url, refresh.group(1))
+    async with session.get(first_url) as resp:
+        resp.raise_for_status()
+        first_html = await resp.text()
+    pages = []
+    seen = set()
+    for anchor in re.finditer(
+        r'<a[^>]+href="(Page\d+[A-Za-z]*\.htm)"[^>]*>\s*(\d+)版[：:]\s*([^<]*)</a>',
+        first_html,
+    ):
+        href, number, name = anchor.groups()
+        page_url = urljoin(first_url, href)
+        async with session.get(page_url) as resp:
+            if resp.status == 404:
+                continue
+            resp.raise_for_status()
+            page_html = await resp.text()
+        pdf = re.search(r'href="([^"]+\.pdf)"', page_html)
+        if not pdf:
+            continue
+        pdf_url = urljoin(page_url, pdf.group(1))
+        if pdf_url in seen:
+            continue
+        seen.add(pdf_url)
+        titles = []
+        for anchor in re.finditer(r'<a[^>]*class="overlink"[^>]*>', page_html):
+            tag = anchor.group(0)
+            title = re.search(r'\btitle="([^"]*)"', tag) or re.search(r'\bneirong="([^"]*)"', tag)
+            if not title:
+                continue
+            article = " ".join(unescape(re.sub(r"<[^>]+>", " ", title.group(1))).split())
+            if article and article not in titles:
+                titles.append(article)
+        pages.append((f"{int(number):02d} {name.strip()}".strip(), titles, pdf_url))
+    return pages or None
+
+
+async def downloadWeifangDaily(d):
+    await downloadPdfEdition(d, "潍坊日报", lambda session, day: weifangPages(session, day, "wfrb"))
+
+
+async def downloadWeifangEvening(d):
+    await downloadPdfEdition(d, "潍坊晚报", lambda session, day: weifangPages(session, day, "wfwb"))
+
+
+async def downloadShanxiDaily(d):
+    await downloadImageEdition(
+        d, "山西日报", "sxrb", lambda session, day: sxrbPages(session, day, "sxrb")
+    )
+
+
+async def downloadShanxiEvening(d):
+    await downloadImageEdition(
+        d, "山西晚报", "sxwb", lambda session, day: sxrbPages(session, day, "sxwb")
+    )
+
+
+async def xmbPages(session, d):
+    return await farmerPages(session, d, XMB_BASE)
+
+
+async def yybPages(session, d):
+    return await farmerPages(session, d, YYB_BASE)
+
+
+async def downloadYyb(d):
+    await downloadPdfEdition(d, "中国渔业报", lambda session, day: yybPages(session, day))
+
+
 async def downloadXmb(d):
     await downloadPdfEdition(d, "中国畜牧兽医报", lambda session, day: xmbPages(session, day))
 
 
+WORKER_BASE = "https://www.workercn.cn/papers/grrb"
+
+
+def _worker_section(html, section_id):
+    match = re.search(rf'<ul id="{section_id}">(.*?)</ul>', html, re.S)
+    return match.group(1) if match else ""
+
+
+def _worker_news_titles(html):
+    titles = []
+    for anchor in re.finditer(r'<a\b[^>]*href="[^"]*/news-\d+\.html"[^>]*>(.*?)</a>', _worker_section(html, "pageTitle"), re.S):
+        title = " ".join(unescape(re.sub(r"<[^>]+>", "", anchor.group(1))).split())
+        if title and title not in titles:
+            titles.append(title)
+    return titles
+
+
 async def workerPages(session, d):
-    stamp = f"{d.year:04}{d.month:02}{d.day:02}"
-    return await probePages(
-        session,
-        f"https://www.workercn.cn/papers/grrb/{d.year:04}/{d.month:02}/{d.day:02}/{{page}}/grrb{stamp}{{page}}.pdf",
-    )
+    """工人日报：版面页 #pageUrl 列出全天各版 PDF，#pageTitle 列出本版文章标题。"""
+    base = f"{WORKER_BASE}/{d.year:04}/{d.month:02}/{d.day:02}"
+
+    async def fetch(url):
+        async with session.get(url) as resp:
+            if resp.status == 404 or resp.status >= 500:
+                return None
+            resp.raise_for_status()
+            return await resp.text()
+
+    html = await fetch(f"{base}/1/page.html")
+    editions = []
+    seen = set()
+    if html is not None:
+        for item in re.finditer(r"<li>(.*?)</li>", _worker_section(html, "pageUrl"), re.S):
+            chunk = item.group(1)
+            pdf = re.search(r'href="([^"]+\.pdf)"', chunk)
+            page = re.search(r'href="([^"]+page\.html)"[^>]*>\s*(\d+)\s*<', chunk)
+            if not pdf:
+                continue
+            pdf_url = urljoin(f"{base}/1/page.html", pdf.group(1))
+            if pdf_url in seen:
+                continue
+            seen.add(pdf_url)
+            label = page.group(2) if page else f"{len(editions) + 1:02d}"
+            page_url = urljoin(f"{base}/1/page.html", page.group(1)) if page else None
+            editions.append((label, pdf_url, page_url))
+    if not editions:
+        stamp = f"{d.year:04}{d.month:02}{d.day:02}"
+        return await probePages(session, f"{base}/{{page}}/grrb{stamp}{{page}}.pdf")
+    pages = []
+    for position, (label, pdf_url, page_url) in enumerate(editions):
+        page_html = html if position == 0 else (await fetch(page_url) if page_url else None)
+        pages.append((f"{label}版", _worker_news_titles(page_html) if page_html else [], pdf_url))
+    return pages
+
+
+WORKER_MAIL = re.compile(r"mail|@|\.com|http", re.I)
+WORKER_PUNCT = "·•・（）()《》〈〉「」『』【】"
+
+
+def _workerHeaderItems(page):
+    """首页顶部文字及其坐标：报头（版名、日期、版号、责编）都在页面最上方。"""
+    top = float(page.mediabox.top)
+    items = []
+
+    def visitor(text, cm, tm, font_dict, font_size):
+        text = (text or "").strip()
+        if not text:
+            return
+        y = tm[5] * cm[3] + tm[4] * cm[1] + cm[5]
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        if y >= top - 150:
+            items.append((y, x, text))
+
+    page.extract_text(visitor_text=visitor)
+    if not items:
+        return items
+    # 以日期行为锚点，取同一水平线上的元素；没有日期时取最上面一行。
+    anchor = None
+    for index, (y, x, text) in enumerate(items):
+        if text == "年" and index and re.fullmatch(r"\d{4}", items[index - 1][2]):
+            anchor = y
+            break
+    if anchor is None:
+        for y, x, text in items:
+            if text.startswith("星期"):
+                anchor = y
+                break
+    if anchor is not None:
+        items = [item for item in items if abs(item[0] - anchor) <= 12]
+    else:
+        max_y = max(item[0] for item in items)
+        items = [item for item in items if item[0] >= max_y - 15]
+    return items
+
+
+def _workerPdfLabel(path):
+    """从首页 PDF 文字中取报头版名（网站 HTML 不提供版名）。"""
+    ascent_filter = DuplicateAscentWarningFilter()
+    pdf_logger = logging.getLogger("pypdf.generic._data_structures")
+    pdf_logger.addFilter(ascent_filter)
+    try:
+        reader = PdfReader(path)
+        items = _workerHeaderItems(reader.pages[0])
+    except Exception:
+        return None
+    finally:
+        pdf_logger.removeFilter(ascent_filter)
+    items.sort(key=lambda item: item[1])
+    tokens = [text for _, _, text in items]
+    xs = [x for _, x, _ in items]
+    kept = []
+    has_date = has_number = False
+    duty_x = None
+    for index, (text, x) in enumerate(zip(tokens, xs)):
+        if re.fullmatch(r"\d{1,4}", text):
+            has_number = True
+            if index + 1 < len(tokens) and tokens[index + 1] in ("年", "月", "日"):
+                has_date = True
+            continue
+        if text in ("年", "月", "日"):
+            has_date = True
+            continue
+        if text.startswith("星期"):
+            has_date = True
+            continue
+        if "责任编辑" in text:
+            duty_x = x
+            continue
+        if duty_x is not None and 0 <= x - duty_x < 60:
+            continue
+        if WORKER_MAIL.search(text):
+            continue
+        if text in ("E", "－", "-") and any(WORKER_MAIL.search(t) for t in tokens[index + 1:index + 4]):
+            continue
+        if re.search(r"[\u4e00-\u9fff]", text) or text in WORKER_PUNCT:
+            kept.append(text)
+    label = "".join(kept).strip()
+    if not label or len(label) > 14 or not (has_date or has_number):
+        return None
+    if re.search(r"[，。！？；]", label):
+        return None
+    return label
+
+
+async def _workerPageTitle(page_title, pdf_path):
+    label = await asyncio.to_thread(_workerPdfLabel, pdf_path)
+    if not label:
+        return page_title
+    return f"{page_title.split('版')[0]} {label}"
 
 
 async def downloadWorkerDaily(d):
-    await downloadPdfEdition(d, "工人日报", workerPages)
+    await downloadPdfEdition(d, "工人日报", workerPages, label_pages=_workerPageTitle)
 
 
 async def xinminPages(session, d):
@@ -6622,6 +7969,9 @@ LISTED_EDITIONS = (
     ("zjwb", "湛江晚报", "zjwb", "http://www.zjwb.com.cn/html/{ym}/{day}/node_1.htm?v=1"),    ("dyrb", "东阳日报", "dyrb", "http://dyrb.dynews.zj.cn/html/{ym}/{day}/node_1.htm?v=1"),
     ("cxrb", "慈溪日报", "cxrb", "http://epaper.cxnews.cn/html/{ym}/{day}/node_1.htm?v=1"),
     ("dtrb", "大同日报", "dtrb", "http://epaper.dtnews.cn/dtrb/html/{ym}/{day}/node_1.htm?v=1"),
+    ("dtwb", "大同晚报", "dtwb", "http://epaper.dtnews.cn/dtwb/html/{ym}/{day}/node_1.htm"),
+    ("btrb_bt", "包头日报", "btrb_bt", "https://btrb.baotounews.com.cn/paper/pc/layout/{stamp}/node_01.html"),
+    ("btwb_bt", "包头晚报", "btwb_bt", "https://btwb.baotounews.com.cn/paper/pc/layout/{stamp}/node_01.html"),
     ("hhrb", "红河日报", "hhrb", "http://epaper.hh.cn/html/{ym}/{day}/node_1.htm?v=1"),
     ("hywb", "衡阳晚报", "hywb", "http://epaper.hyqss.cn/hywb/html/{ym}/{day}/node_1.htm?v=1"),
     ("czrb", "长治日报", "czrb", "http://epaper.ichangzhi.com.cn/czrb/html/{ym}/{day}/node_1.htm?v=1"),
@@ -6731,9 +8081,6 @@ NODE_EDITIONS = (
      r'href="([^"]+\.pdf)"', {}),
     ("zglyb", "中国旅游报", "zglyb", "https://www.ctnews.com.cn/paper/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
-    ("sxrb", "山西日报", "sxrb", "https://epaper.sxrb.com/sxrb/pc/column/{stamp}/col01.html",
-     r'src="(https://epaper\.sxrb\.com/sxrb/pc/pic/[^"]+\.jpg)"',
-     {"images": True, "single_page": True, "skip_suffixes": ("_m.jpg", "_s.jpg")}),
     ("sxrb_sn", "陕西日报", "sxrb_sn", "https://esb.sxdaily.com.cn/pc/layout/{stamp}/node_01.html",
      r'src="(https://esb\.sxdaily\.com\.cn/pc/pic/[^"]+\.jpg)"',
      {"images": True, "single_page": True, "skip_suffixes": ("_m.jpg", "_s.jpg")}),
@@ -6756,6 +8103,8 @@ NODE_EDITIONS = (
      r'src="([^"]+/pic/[^"]+\.jpg[^"]*)"',
      {"images": True, "strip_suffixes": (".1", ".2")}),
     ("xyrb", "襄阳日报", "xyrb", "https://xyrb.hj.cn/pc/col/{stamp}/index.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("xywb_xy", "襄阳晚报", "xywb_xy", "https://xywb.hj.cn/pc/col/{stamp}/index.html",
      r'href="([^"]+\.pdf)"', {}),
     ("cdm", "China Daily", "cdm", "https://mobile.chinadaily.com.cn/html5/{ym}/{day}/node_1.htm",
      r'src="([^"]+/resfile/[^"]+\.jpg)"', {"images": True}),
@@ -6780,6 +8129,8 @@ NODE_EDITIONS = (
     ("sxsb", "三峡商报", "sxsb", "https://epaper1.cn3x.com.cn/sxsb/column/{stamp}/index.html",
      r'src="([^"]+/pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
     ("esrb", "恩施日报", "esrb", "https://szb.enshi.cn/esrb/column/{stamp}/index.html",
+     r'src="([^"]+/pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
+    ("eswb", "恩施晚报", "eswb", "https://szb.enshi.cn/eswb/column/{stamp}/index.html",
      r'src="([^"]+/pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
     ("yicai", "第一财经日报", "yicai", "https://www.yicai.com/epaper/pc/{stamp}/node_A01.html",
      r'src="([^"]+/images/[^"]+\.jpg[^"]*)"',
@@ -6946,13 +8297,13 @@ NODE_EDITIONS = (
      r'href="([^"]+\.pdf)"', {}),
     ("lzrb_gx", "柳州日报", "lzrb_gx", "https://nginx-lzrm.lzdaily.com.cn/lzrm/epaper/lzrb/pc/column/{stamp}/col01.html",
      r'href="([^"]+\.pdf)"', {}),
+    ("lzwb_gx", "柳州晚报", "lzwb_gx", "https://nginx-lzrm.lzdaily.com.cn/lzrm/epaper/lzwb/pc/column/{stamp}/col01.html",
+     r'href="([^"]+\.pdf)"', {}),
     ("gzzrb", "甘孜日报", "gzzrb", "http://paper.kbcmw.com/pc/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
     ("trrb", "铜仁日报", "trrb", "http://szb.tongren.gov.cn/trrb/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
     ("zyrb_gs", "张掖日报", "zyrb_gs", "http://www.gs-zy.com/{stamp}/node_ZYRB01.html",
-     r'href="([^"]+\.pdf)"', {}),
-    ("zgcjb", "中国财经报", "zgcjb", "http://paper.ce.cn/pc/layout/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
     ("nhwb", "南湖晚报", "nhwb", "http://nhwb.cnjxol.com/nhwbPaper/pc/layout/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
@@ -7018,6 +8369,12 @@ NODE_EDITIONS = (
      r'href="([^"]+\.pdf)"', {}),
     ("hebxbqb", "哈尔滨新区报", "hebxbqb", "http://epaper.hljnews.cn/hebxqb/pc/layout/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
+    ("xzb_xt", "邢州报", "xzb_xt", "http://xtrbs.xtxcm.com/epaper/ncwb/pc/col/{stamp}/col_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("xtrb", "邢州日报", "xtrb", "http://xtrbs.xtxcm.com/epaper/xtrb/pc/col/{stamp}/col_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("cdrb_hb", "承德日报", "cdrb_hb", "https://paper.hehechengde.cn/cdrb/pc/col/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
     ("abrb", "阿坝日报", "abrb", "https://www.abadaily.com/abrbs/abrb/{stamp}/col01.html",
      r'(https://www\.abadaily\.com/abrbs/abrb/\d{6}/\d{2}/[^"<\s]+\.pdf)', {}),
     ("zgmdb", "中国煤炭报", "zgmdb", "http://paper.ccoalnews.com/{stamp}/colm1.html",
@@ -7035,6 +8392,54 @@ NODE_EDITIONS = (
     ("wzsb", "万州时报", "wzsb", "http://dpaper.sxcm.net/wzsb/html/{stamp}/node_01.html",
      r'href="([^"]+\.pdf)"', {}),
     ("sxdsb", "三峡都市报", "sxdsb", "http://dpaper.sxcm.net/sxdsb/html/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("jjwb", "京九晚报", "jjwb", "https://epaper.sqrb.com.cn/jjwb/pc/col/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("dqrb", "大庆日报", "dqrb", "https://epaper.dqdaily.com/rb/pc/layout/{stamp}/node_1.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("dqwb", "大庆晚报", "dqwb", "https://epaper.dqdaily.com/wb/pad/layout/{stamp}/node_1.html",
+     r'src="(\.\./\.\./\.\./pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
+    ("strb", "汕头日报", "strb", "https://strbmob.strtv.cn/col/{stamp}/col01.html",
+     r'src="(\.\./\.\./\.\./pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
+    ("tqqnb", "特区青年报", "tqqnb", "https://strbmob.strtv.cn/qnbmob/col/{stamp}/col01.html",
+     r'src="(\.\./\.\./\.\./pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
+    ("yzwb_yz", "扬州晚报", "yzwb_yz", "http://www.yznews.com.cn/yzwb2/pc/layout/{stamp}/node_A01.html",
+     r'src="(\.\./\.\./\.\./pic/[^"]+\.jpg[^"]*)"', {"images": True, "strip_suffixes": (".1", ".2")}),
+    ("ymwb", "沂蒙晚报", "ymwb", "https://ymwb.langya.cn/paper/pc/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("xss", "新苏商", "xss", "http://xinsushang.xhby.net/pc/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("yinchao", "银潮", "yinchao", "https://yc.xhby.net/pc/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("hrsk", "华人时刊", "hrsk", "http://hrsk.xhby.net/pc/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("zzwb_sd", "枣庄晚报", "zzwb_sd", "http://www.zzrbw.com/zzwbPaper/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("srb", "上饶日报", "srb", "http://paper.srxww.com/pc/column/{stamp}/node_01.html",
+     r'(\.\./\.\./\.\./att/[^"<\s]+\.pdf)', {}),
+    ("zkrb", "周口日报", "zkrb", "http://epaper.zhld.com/zkrb/{ym}/{day}/node_1.html",
+     r'href="(https://static\.zkwbw\.com\.cn/[^"]+\.pdf)"', {}),
+    ("zkwb", "周口晚报", "zkwb", "http://epaper.zhld.com/zkwb/{ym}/{day}/node_1.html",
+     r'href="(https://static\.zkwbw\.com\.cn/[^"]+\.pdf)"', {}),
+    ("szdaily", "shenzhenDaily", "szdaily", "https://szdaily.sznews.com/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("gmxw", "光明新闻", "gmxw", "https://gmxw.sznews.com/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("szjy", "南方教育时报", "szjy", "https://szjy.sznews.com/PC/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("barb", "宝安日报", "barb", "https://barb.sznews.com/PC/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("lhxw", "龙华新闻", "lhxw", "https://lhxw.sznews.com/PC/layout/{stamp}/node_01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("mmwb", "茂名晚报", "mmwb", "https://www.mm111.net/mmwb/{ym}/{day}/node_1.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("zjrb_zj", "镇江日报", "zjrb_zj", "https://zjrb.jrzjapp.cn/html/{ym}/{day}/node_1.htm?v=1",
+     r'href="([^"]+\.pdf)"', {}),
+    ("jjwb_zj", "京江晚报", "jjwb_zj", "https://jjwb.jrzjapp.cn/html/{ym}/{day}/node_1.htm?v=1",
+     r'href="([^"]+\.pdf)"', {}),
+    ("djwb", "大江晚报", "djwb", "https://epaper.wuhunews.cn/pc/djwb/layout/{stamp}/node_A01.html",
+     r'href="([^"]+\.pdf)"', {}),
+    ("whrb_wuhu", "芜湖日报", "whrb_wuhu", "https://epaper.wuhunews.cn/pc/whrb/layout/{stamp}/node_A01.html",
      r'href="([^"]+\.pdf)"', {}),
     ("szb_cq", "石柱报", "szb_cq", "http://www.cnepaper.com/szb/html/{ym}/{day}/node_1.htm?v=1",
      r'href="([^"]+\.pdf)"', {}),
@@ -7415,38 +8820,38 @@ def positive_int(value):
 
 # 菜单按省别分组排序：全国 → 各省 → 港澳台/海外
 PROVINCE_GROUPS = (
-    ("全国", ('rmrb', 'rmrbhwb', 'cdglobal', 'jjrb', 'jfjb', 'kjrb', 'gmrb', 'zhdsb', 'wzb', 'zqb', 'jcrb', 'zgtyb', 'dftobacco', 'zglyb', 'cena', 'zgwhb', 'mrdx', 'grrb', 'rmrbzw', 'zghjb', 'lssb', 'zgjjsb', 'xwcb_gd', 'xfrb', 'fcyym', 'zgcsb', 'zgnyb', 'zgdyb', 'xyshjj', 'zhgnj', 'zggfb', 'zgxfz', 'jjckb', 'rmfyb', 'cfsn', 'cnpharm', 'wyb', 'qxb', 'zgsb', 'tjb', 'zscqb', 'zgxxb', 'zgsyb', 'zgtdjzb', 'zggyb', 'zgcbb', 'ctax', 'qnzj', 'zgggb', 'cmrnn', 'rmzxb', 'zgyz', 'gjsb', 'fzrb', 'zgkxb', 'yxkxb', 'chinatradenews', 'zqrb', 'dianzibao', 'szb_2', '01ny_3', 'zgsyb_2', 'ahscb', 'jyb', 'gongyishibao', 'xptb', 'hongkouweekly', 'fxdzb', 'yongchuanwang', 'zzxw', 'wlrb', 'wsb_2', 'xdjtb', 'voc', 'hyqss', 'szb_7', 'chinateacher', 'yqb', 'smnews', 'ahscb_2', 'zzwb', 'cnepaper', 'zgcjb', 'lb', 'gjdwb', 'jjjcb', 'jswmb', 'cdm', 'zgzyyb', 'zzrsb', 'cannews', 'kpsb', 'cgpnews', 'cenews', 'zhhz', 'zrzyb', 'zqbao', 'zgtssb', 'zgfnb', 'nyrb', 'zgyjglb', 'jkb', 'lnjkb', 'xsjkb', 'zhgssb', 'xxsb', 'ceic', 'mzyfz', 'zgladb', 'rkb', 'rmtd', 'zyhyb', 'mzb', 'zgmhb', 'cnfood', 'rmydb', 'zmdxw', 'zgmdb', 'tsgb', 'csgyb', 'zgxmsyb')),
+    ("全国", ('rmrb', 'rmrbhwb', 'cdglobal', 'jjrb', 'jfjb', 'kjrb', 'gmrb', 'zhdsb', 'wzb', 'zqb', 'jcrb', 'zgtyb', 'dftobacco', 'zglyb', 'cena', 'zgwhb', 'mrdx', 'grrb', 'rmrbzw', 'zghjb', 'lssb', 'zgjjsb', 'xwcb_gd', 'xfrb', 'fcyym', 'zgcsb', 'zgnyb', 'zgdyb', 'xyshjj', 'zhgnj', 'zggfb', 'zgxfz', 'jjckb', 'rmfyb', 'cfsn', 'cnpharm', 'wyb', 'qxb', 'zgsb', 'tjb', 'zscqb', 'zgxxb', 'zgsyb', 'zgtdjzb', 'zggyb', 'zgcbb', 'ctax', 'qnzj', 'zgggb', 'cmrnn', 'rmzxb', 'zgyz', 'gjsb', 'fzrb', 'zgkxb', 'yxkxb', 'chinatradenews', 'zqrb', 'dianzibao', 'szb_2', '01ny_3', 'zgsyb_2', 'ahscb', 'jyb', 'gongyishibao', 'xptb', 'hongkouweekly', 'fxdzb', 'yongchuanwang', 'zzxw', 'wlrb', 'wsb_2', 'xdjtb', 'voc', 'hyqss', 'szb_7', 'chinateacher', 'yqb', 'smnews', 'ahscb_2', 'zzwb', 'cnepaper', 'lb', 'gjdwb', 'jjjcb', 'jswmb', 'cdm', 'zgzyyb', 'zzrsb', 'cannews', 'kpsb', 'cgpnews', 'cenews', 'zhhz', 'zrzyb', 'zqbao', 'zgtssb', 'zgfnb', 'nyrb', 'zgyjglb', 'jkb', 'lnjkb', 'xsjkb', 'zhgssb', 'xxsb', 'ceic', 'mzyfz', 'zgladb', 'rkb', 'rmtd', 'zyhyb', 'mzb', 'zgmhb', 'cnfood', 'rmydb', 'zmdxw', 'zgmdb', 'tsgb', 'csgyb', 'zgxmsyb', 'zgkyb', 'zgzqb', 'yyb_cn', 'zgysb', 'zgzlb', 'nshw', 'zgnz', 'qiushi', 'cgp_ip', 'cjb_ip')),
     ("北京", ('bjnews', 'bjrb', 'bjwb', 'fzxb', 'bjsb', 'bjqn', 'bjmtgnews')),
     ("天津", ('tjrb', 'jwb', 'zlnsb')),
-    ("河北", ('hbrb', 'sjzrb', 'czrb_hb', 'hbqn', 'yzdsb', 'yzwb_zy', 'czwb_hb', 'yzlnb')),
-    ("山西", ('sxrb', 'dtrb', 'czrb', 'sdwb', 'tyrb', 'tywb', 'yqrb', 'yqwb', 'jzrb', 'sxqnb', 'xzrb_sx')),
-    ("内蒙古", ('nmgrb', 'bfxb', 'hhhtrb', 'xcgbb', 'nmgfzb', 'nmgdlb')),
+    ("河北", ('hbrb', 'sjzrb', 'czrb_hb', 'hbqn', 'yzdsb', 'yzwb_zy', 'czwb_hb', 'yzlnb', 'xzb_xt', 'xtrb', 'cdrb_hb', 'bdrb_bd', 'bdwb_bd', 'hdrb', 'hdwb')),
+    ("山西", ('sxrb', 'dtrb', 'czrb', 'sdwb', 'tyrb', 'tywb', 'yqrb', 'yqwb', 'jzrb', 'sxqnb', 'xzrb_sx', 'sxwb', 'dtwb')),
+    ("内蒙古", ('nmgrb', 'bfxb', 'hhhtrb', 'xcgbb', 'nmgfzb', 'nmgdlb', 'btrb_bt', 'btwb_bt')),
     ("辽宁", ('lnrb', 'dlrb_dl', 'lswb', 'cwb', 'lnfzb', 'lnb', 'syrb', 'sywb', 'ykrb')),
-    ("吉林", ('jlrb', 'ccrb', 'ybrb', 'cswb')),
-    ("黑龙江", ('hljrb', 'hrb', 'shb', 'lnrb_hlj', 'hebxbqb')),
+    ("吉林", ('jlrb', 'ccrb', 'ybrb', 'cswb', 'ccwb_cc')),
+    ("黑龙江", ('hljrb', 'hrb', 'shb', 'lnrb_hlj', 'hebxbqb', 'dqrb', 'dqwb')),
     ("上海", ('jiefang', 'cnstock', 'xmwb', 'dfcxb', 'xhb', 'qnb', 'ldbs', 'xsdb', 'lhsb', 'shxwcb', 'shfzb', 'dfsports', 'pudong', 'jtzk', 'xmzk', 'yicai', 'whb', 'whxdx')),
-    ("江苏", ('xhrb', 'njrb', 'yzwb', 'jjrb_jj', 'yxrb', 'gaoyou', 'yfdzb', 'jlwb', 'jssb', 'ycrb', 'czwb', 'yzrb', 'jsgrb', 'jsjyb', 'tcrb', 'wjrb', 'sqrb', 'jyrb', 'hmrb', 'dtdaily', 'jnwb_wx', 'wxrb', 'dyrb_dy', 'csrb', 'wujin', 'czrb_cz', 'xdkb', 'gxqb', 'tzrb_tz', 'tzwb', 'ksrb', 'njcb', 'jsjjb', 'jsfzb', 'jnsb', 'xzrb_xz', 'dscb', 'harb_ha', 'ntrb', 'jhwb')),
+    ("江苏", ('xhrb', 'njrb', 'yzwb', 'jjrb_jj', 'yxrb', 'gaoyou', 'yfdzb', 'jlwb', 'jssb', 'ycrb', 'czwb', 'yzrb', 'jsgrb', 'jsjyb', 'tcrb', 'wjrb', 'sqrb', 'jyrb', 'hmrb', 'dtdaily', 'jnwb_wx', 'wxrb', 'dyrb_dy', 'csrb', 'wujin', 'czrb_cz', 'xdkb', 'gxqb', 'tzrb_tz', 'tzwb', 'ksrb', 'njcb', 'jsjjb', 'jsfzb', 'jnsb', 'xzrb_xz', 'dscb', 'harb_ha', 'ntrb', 'jhwb', 'yzwb_yz', 'ymwb', 'xss', 'yinchao', 'hrsk', 'zjrb_zj', 'jjwb_zj')),
     ("浙江", ('dyrb', 'fydaily', 'cxrb', 'sznews_sz', 'qdh', 'qzrb', 'qzwb', 'lyb', 'jhrb', 'jrwb', 'yhcb', 'hainingrb', 'xsrb', 'nbrb', 'nbwb', 'xdjb', 'jxrb_zj', 'zjrb', 'jryh', 'zswb', 'wzrb', 'wzwb', 'wzdsb', 'dtxw', 'shangyu', 'rarb', 'zjfzb', 'msb', 'zjlnb', 'daily', 'qjwb', 'jnyb', 'zjjyb', 'zjfzb_2', 'sxrb_2', 'sxwb_2', 'nhwb', 'zzxb', 'hzdaily', 'dskb', 'mrsb', 'zjgrrb')),
-    ("安徽", ('ahrb', 'ahsb', 'jhsb', 'fzb_ah', 'ncb', 'hsrb', 'hnrb_hn', 'hhzb', 'hfrb', 'hfwb', 'jhcb', 'chck', 'nqnews', 'fxb')),
+    ("安徽", ('ahrb', 'ahsb', 'jhsb', 'fzb_ah', 'ncb', 'hsrb', 'hnrb_hn', 'hhzb', 'hfrb', 'hfwb', 'jhcb', 'chck', 'nqnews', 'fxb', 'masrb', 'wjwb')),
     ("福建", ('fjrb', 'xmrb', 'xmwb_xm', 'syzk', 'hxdsb_fj', 'fjwsb', 'jjjjb', 'hssb', 'fzrb_fz', 'fzwb', 'dnzb', 'qzwb_qz', 'qzsb', 'smrb', 'ssrb', 'mzrb', 'hxdb', 'xyjb', 'dzb', 'mnrb', 'mbrb')),
-    ("江西", ('ncrb', 'jxrb', 'jndsb', 'jxfzb', 'gnrb', 'pxrb', 'ncwb', 'ytrb', 'ycrb_yc')),
-    ("山东", ('qdrb', 'qdwb', 'qdzb', 'dzrb', 'dzrb_dz', 'lcrb', 'lcwb', 'tzrb', 'bzrb', 'hzrb', 'mdwb', 'jjdb_sd', 'jnwb', 'tarb', 'lhrb', '222', 'zzrb_zz', 'zbrb', 'zbwb', 'ytwb', 'jnrb_jn', 'qlwb', 'jinanrb', 'jinansb', 'ddjkb', 'rkjkb', 'whrb')),
-    ("河南", ('hnrb', 'hnsb', 'dhb', 'hnrbncb', 'jrab', 'dhjkb', 'dhmsb', 'zzrb', 'xxrb', 'hngrrb', 'xcrb', 'ribao', 'wanbao', 'szb_3', 'rb', '01ny', '01ny_2', 'pdsxww', 'pdsxww_2', 'ayrbs', 'sqrb_hn', 'hebirb', 'zmdrb', 'tzwb_zmd')),
-    ("湖北", ('cjrb', 'whwb', 'hbrb_hb', 'ctdsb', 'ncxb', 'xyrb', 'sxrb_3', 'sxsb', 'esrb', 'hgrb', 'jzrb_hb', 'hsrb_hs', 'dcwb', 'jmrb', 'jmwb', 'szb_4', 'szb_5')),
+    ("江西", ('ncrb', 'jxrb', 'jndsb', 'jxfzb', 'gnrb', 'pxrb', 'ncwb', 'ytrb', 'ycrb_yc', 'jjwb_jx', 'srb', 'xywb')),
+    ("山东", ('qdrb', 'qdwb', 'qdzb', 'dzrb', 'dzrb_dz', 'lcrb', 'lcwb', 'tzrb', 'bzrb', 'hzrb', 'mdwb', 'jjdb_sd', 'jnwb', 'tarb', 'lhrb', '222', 'zzrb_zz', 'zbrb', 'zbwb', 'ytwb', 'jnrb_jn', 'qlwb', 'jinanrb', 'jinansb', 'ddjkb', 'rkjkb', 'whrb', 'wfrb_wf', 'wfwb_wf', 'zzwb_sd')),
+    ("河南", ('hnrb', 'hnsb', 'dhb', 'hnrbncb', 'jrab', 'dhjkb', 'dhmsb', 'zzrb', 'xxrb', 'hngrrb', 'xcrb', 'ribao', 'wanbao', 'szb_3', 'rb', '01ny', '01ny_2', 'pdsxww', 'pdsxww_2', 'ayrbs', 'sqrb_hn', 'hebirb', 'zmdrb', 'tzwb_zmd', 'jjwb', 'zkrb', 'zkwb', 'kfrb', 'blwb')),
+    ("湖北", ('cjrb', 'whwb', 'hbrb_hb', 'ctdsb', 'ncxb', 'xyrb', 'sxrb_3', 'sxsb', 'esrb', 'hgrb', 'jzrb_hb', 'hsrb_hs', 'dcwb', 'jmrb', 'jmwb', 'szb_4', 'szb_5', 'xywb_xy', 'eswb', 'jzwb_hb', 'syrb_sy', 'sywb_sy', 'szrb_sui')),
     ("湖南", ('hywb', 'yyrb', 'cjxxb', 'hunanrb', 'cswb_cs', 'szb_6', 'xxcb', 'hscb')),
-    ("广东", ('fsrb', 'zhdaily', 'zjwb', 'jb', 'szwb', 'szsb', 'sztqb', 'nfrb', 'nd', 'gzdaily', 'ycwb', 'mm111', 'gdkjb', 'hyrb', 'stcn', 'cnfund', 'zjwb_2', 'szqb', 'czdaily', 'nfgb')),
-    ("广西", ('ggrb', 'nnwb', 'gxrb', 'news', '222_2', 'lzrb_gx', 'lbnews', 'ngzb', 'ddshb', 'ngjb', 'ngcb', 'bhrb', 'hzrb_gx', 'glrb', 'glwb', 'hcwb')),
+    ("广东", ('fsrb', 'zhdaily', 'zjwb', 'jb', 'szwb', 'szsb', 'sztqb', 'nfrb', 'nd', 'gzdaily', 'ycwb', 'mm111', 'gdkjb', 'hyrb', 'stcn', 'cnfund', 'zjwb_2', 'szqb', 'czdaily', 'nfgb', 'szdaily', 'gmxw', 'lhxw', 'mmwb', 'szjy', 'barb', 'strb', 'tqqnb', 'swrb')),
+    ("广西", ('ggrb', 'nnwb', 'gxrb', 'news', '222_2', 'lzrb_gx', 'lbnews', 'ngzb', 'ddshb', 'ngjb', 'ngcb', 'bhrb', 'hzrb_gx', 'glrb', 'glwb', 'hcwb', 'lzwb_gx')),
     ("海南", ('harb', 'hkrb', 'sanyarb', 'hntqb', 'ngdsb', 'jrdz', 'gjlydsb', 'fzsb')),
     ("重庆", ('psrb', 'tlrb', 'bsb', 'zzb', 'wlb', 'wsb', 'yzb', 'yyb', 'szb', 'qjrb_cq', 'cqcb', 'cqrb', 'cqsb', 'wzsb', 'sxdsb', 'szb_cq', 'kmb', 'lpb', 'djb', 'spbb', 'byrb', 'ljxq', 'wushan', 'bnrb', 'ddk', 'csrb_cq', 'wldsb', 'hcb', 'fdrb', 'bbb', 'kzrb', 'jlb', 'rcb')),
-    ("四川", ('scrb', 'cdrb', 'myrb', 'zyrb', 'snrb', 'hxdsb', 'scgrrb', 'scfzb', 'jydb', 'gzzrb', 'scjjrb', 'cdsb', 'abrb')),
+    ("四川", ('scrb', 'cdrb', 'myrb', 'zyrb', 'snrb', 'hxdsb', 'scgrrb', 'scfzb', 'jydb', 'gzzrb', 'scjjrb', 'cdsb', 'abrb', 'ncrb_sc', 'ncwb_sc', 'ybrb_yb', 'dyrb_sc', 'gyrb_sc', 'bzrb_sc')),
     ("贵州", ('gzrb', 'gyrb_gy', 'gywb', 'bjrb_bj', 'zywb', 'fzshb', 'qntv', 'zyrb_2', 'trrb', 'gzjyb')),
     ("云南", ('ynrb', 'hhrb', 'ccwb', 'mzsb', 'bsrb', 'qjrb', 'dlrb', 'kmrb', 'dssb', 'dzxqb', 'ynlnb')),
     ("西藏", ('xzrb', 'xzrbzw', 'xzsb', 'xzfzb', 'lsrb')),
     ("陕西", ('sxrb_sn', 'sanqin', 'sxworker', 'akrb', 'gjdb', 'xbfzb', 'xarb', 'xawb', 'csjjdb', 'xdbjb')),
-    ("甘肃", ('gsrb', 'gsjjrb', 'lzrb', 'lzwb', 'zyrb_gs', 'lzxqb')),
+    ("甘肃", ('gsrb', 'gsjjrb', 'lzrb', 'lzwb', 'zyrb_gs', 'lzxqb', 'tsrb_ts')), 
     ("青海", ('qhrb', 'qhzwb', 'xhdsb', 'geermurb', 'qhfzb', 'xnwb')),
     ("宁夏", ('nxrb', 'xxxb', 'nxfzb', 'gyrb', 'yinchuanrb', 'yinchuanwb')),
-    ("新疆", ('btrb', 'xjrb', 'htrb', 'altrb', 'bzrb_sly', 'wlmqwb')),
+    ("新疆", ('btrb', 'xjrb', 'htrb', 'altrb', 'bzrb_sly', 'wlmqwb', 'ylrb_yl')), 
     ("香港", ('chinadailyhk', 'tkp', 'wwp', 'hkcd')),
     ("澳门", ('amrb', 'exmoo', 'mdt', 'chengpou')),
     ("台湾", ('cla', 'journalist', 'ydn')),
@@ -7806,6 +9211,9 @@ SOURCES = (
         ("qxb", "中国气象报", lambda d, o: downloadQxb(d)),
         ("jjjcb", "中国纪检监察报", lambda d, o: downloadJjjcb(d)),
         ("ccrb", "长春日报", lambda d, o: downloadCcrb(d)),
+        ("ccwb_cc", "长春晚报", lambda d, o: downloadCcwb(d)),
+        ("hdrb", "邯郸日报", lambda d, o: downloadInsecureNodeEdition(d, "邯郸日报", "hdrb", "https://szb.handannews.com.cn/rbpaper/pc/layout/{stamp}/node_01.html")),
+        ("hdwb", "邯郸晚报", lambda d, o: downloadInsecureNodeEdition(d, "邯郸晚报", "hdwb", "https://szb.handannews.com.cn/wbpaper/pc/layout/{stamp}/node_01.html")),
         ("cdrb", "成都日报", lambda d, o: downloadCdrb(d)),
         ("jndsb", "江南都市报", lambda d, o: downloadJndsb(d)),
         ("jxfzb", "新法治报", lambda d, o: downloadJxfzb(d)),
@@ -7830,7 +9238,7 @@ SOURCES = (
         ("mzyfz", "民主与法制时报", lambda d, o: downloadMzyfz(d)),
         ("zgladb", "中国劳动保障报", lambda d, o: downloadClssn(d)),
         ("zyhyb", "中国远洋海运报", lambda d, o: downloadCosco(d)),
-        ("mzb", "中国民族报", lambda d, o: downloadMzb(d)),
+        ("mzb", "中国民族报", lambda d, o: downloadReaderIp(d, "中国民族报", "mzb", "https://www.mzb.com.cn", "epaper")),
         ("hscb", "华声晨报", lambda d, o: downloadHscb(d)),
         ("tzwb_zmd", "天中晚报", lambda d, o: downloadTzwbZmd(d)),
         ("jnrb_jn", "济宁日报", lambda d, o: downloadJnrb(d)),
@@ -7863,6 +9271,11 @@ SOURCES = (
         ("zgxw", "中国新闻", lambda d, o: downloadZgxw(d)),
         ("zgyz", "中国邮政报", lambda d, o: downloadZgyz(d)),
         ("zgsyb", "中国石油报", lambda d, o: downloadZgsyb(d)),
+        ("zgshb", "中国石化报", lambda d, o: downloadSinopec(d)),
+        ("zgjyb", "中国教育报", lambda d, o: downloadZgjyb(d)),
+        ("zgshb_sh", "中国社会报", lambda d, o: downloadShehui(d)),
+        ("rmga", "人民公安报", lambda d, o: downloadCpd(d, "rmga", "人民公安报", "rmga")),
+        ("jtaqzk", "交通安全周刊", lambda d, o: downloadCpd(d, "jtaqzk", "交通安全周刊", "jtaqzk")),
         ("rmfyb", "人民法院报", lambda d, o: downloadRmfyb(d)),
         ("zjrb", "浙江日报", lambda d, o: downloadZhejiangDaily(d)),
         ("tarb", "泰安日报", lambda d, o: downloadTaianDaily(d)),
@@ -7881,11 +9294,29 @@ SOURCES = (
         ("glrb", "桂林日报", lambda d, o: downloadGuilinDaily(d)),
         ("glwb", "桂林晚报", lambda d, o: downloadGuilinEvening(d)),
         ("xnwb", "西宁晚报", lambda d, o: downloadXiningEvening(d)),
+        ("zgysb", "中国艺术报", lambda d, o: downloadZgysb(d)),
         ("zgmhb", "中国民航报", lambda d, o: downloadCaac(d)),
         ("cnfood", "中国食品报", lambda d, o: downloadCnfood(d)),
         ("rmydb", "人民邮电", lambda d, o: downloadRmydb(d)),
         ("zmdxw", "中煤地质报", lambda d, o: downloadZmdxw(d)),
+        ("sxrb", "山西日报", lambda d, o: downloadShanxiDaily(d)),
+        ("wfrb_wf", "潍坊日报", lambda d, o: downloadWeifangDaily(d)),
+        ("tsrb_ts", "天水日报", lambda d, o: downloadTianshuiDaily(d)),
+        ("ylrb_yl", "伊犁日报", lambda d, o: downloadYiliDaily(d)),
+        ("wfwb_wf", "潍坊晚报", lambda d, o: downloadWeifangEvening(d)),
+        ("sxwb", "山西晚报", lambda d, o: downloadShanxiEvening(d)),
         ("wushan", "巫山报", lambda d, o: downloadCqliving(d, "巫山报", "wushan", "2")),
+        ("gyrb_sc", "广元日报", lambda d, o: downloadGyrm(d)),
+        ("bzrb_sc", "巴中日报", lambda d, o: downloadBzrb(d)),
+        ("masrb", "马鞍山日报", lambda d, o: downloadMasrb(d)),
+        ("wjwb", "皖江晚报", lambda d, o: downloadWjwb(d)),
+        ("xywb", "浔阳晚报", lambda d, o: downloadXywb(d)),
+        ("kfrb", "开封日报", lambda d, o: downloadKfrb(d)),
+        ("blwb", "汴梁晚报", lambda d, o: downloadBlwb(d)),
+        ("jjwb_jx", "经济晚报", lambda d, o: downloadCnjjwb(d)),
+        ("bdrb_bd", "保定日报", lambda d, o: downloadBaoding(d, "保定日报", 1)),
+        ("bdwb_bd", "保定晚报", lambda d, o: downloadBaoding(d, "保定晚报", 2)),
+        ("szrb_sui", "随州日报", lambda d, o: downloadSuizhou(d)),
         ("bnrb", "巴南日报", lambda d, o: downloadCqliving(d, "巴南日报", "bnrb", "34")),
         ("ddk", "大渡口", lambda d, o: downloadCqliving(d, "大渡口", "ddk", "39")),
         ("csrb_cq", "长寿日报", lambda d, o: downloadCqliving(d, "长寿日报", "csrb_cq", "6")),
@@ -7896,14 +9327,28 @@ SOURCES = (
         ("rcb", "荣昌报", lambda d, o: downloadRcb(d)),
         ("csgyb", "慈善公益报", lambda d, o: downloadCsgyb(d)),
         ("zgxmsyb", "中国畜牧兽医报", lambda d, o: downloadXmb(d)),
+        ("zgzlb", "中国质量报", lambda d, o: downloadZgzlb(d)),
+        ("nshw", "中国农村信用合作报", lambda d, o: downloadNshw(d)),
+        ("cgp_ip", "中国政府采购报", lambda d, o: downloadCgpIp(d)),
+        ("cjb_ip", "中国财经报", lambda d, o: downloadCjbIp(d)),
+        ("qiushi", "求是", lambda d, o: downloadQs(d)),
+        ("yyb_cn", "中国渔业报", lambda d, o: downloadYyb(d)),
         ("ntrb", "南通日报", lambda d, o: downloadNtrb(d)),
         ("jhwb", "江海晚报", lambda d, o: downloadJhwb(d)),
+        ("swrb", "汕尾日报", lambda d, o: downloadShanweiDaily(d)),
+        ("zgzqb", "中国证券报", lambda d, o: downloadZgzqb(d)),
         ("whrb", "威海日报", lambda d, o: downloadWhrb(d)),
+        ("ncrb_sc", "南充日报", lambda d, o: downloadNanchongDaily(d)),
+        ("ncwb_sc", "南充晚报", lambda d, o: downloadNanchongEvening(d)),
+        ("ybrb_yb", "宜宾日报", lambda d, o: downloadYbrb(d)),
+        ("dyrb_sc", "德阳日报", lambda d, o: downloadDeyangDaily(d)),
         ("jinanrb", "济南日报", lambda d, o: downloadJnsbFamily(d, "济南日报", "jnrb", "jinanrb")),
         ("jinansb", "济南时报", lambda d, o: downloadJnsbFamily(d, "济南时报", "jnsb", "jinansb")),
         ("ddjkb", "当代健康报", lambda d, o: downloadJnsbFamily(d, "当代健康报", "ddjkb", "ddjkb")),
         ("rkjkb", "人口健康报", lambda d, o: downloadJnsbFamily(d, "人口健康报", "rkjkb", "rkjkb")),
         ("hcwb", "河池日报", lambda d, o: downloadBzPlatform(d, "河池日报", "hcwb", "http://szbh5.hcwang.cn")),
+        ("zgkyb", "中国矿业报", lambda d, o: downloadBzPlatform(d, "中国矿业报", "zgkyb", "https://szb.zgkyb.com")),
+        ("zgnz", "中国农资", lambda d, o: downloadBzPlatform(d, "中国农资", "zgnz", "http://szb.zh-hz.com", 2)),
         ("ccwb", "春城晚报", lambda d, o: downloadChunchengEvening(d)),
         ("nmgfzb", "内蒙古法制报", lambda d, o: downloadNmgfzb(d)),
         ("sxqnb", "山西青年报", lambda d, o: downloadSxqnb(d)),
@@ -7924,6 +9369,9 @@ SOURCES = (
         ("hkrb", "海口日报", lambda d, o: downloadHkrb(d)),
         ("hgrb", "黄冈日报", lambda d, o: downloadHgrb(d)),
         ("jzrb_hb", "荆州日报", lambda d, o: downloadJzrbHb(d)),
+        ("jzwb_hb", "荆州晚报", lambda d, o: downloadJzwbHb(d)),
+        ("syrb_sy", "十堰日报", lambda d, o: downloadShiyanDaily(d)),
+        ("sywb_sy", "十堰晚报", lambda d, o: downloadShiyanEvening(d)),
         ("xjrb", "新疆日报", lambda d, o: downloadXjrb(d)),
     ]
 )
@@ -7985,10 +9433,22 @@ def menuLines(entries, terminal_width=80):
 
 
 def printSourceMenu():
-    entries = [f"{index}) {label}（{code}）" for index, (code, label, _) in enumerate(SOURCES, 1)]
-    entries.append("0) 全部")
-    for line in menuLines(entries, shutil.get_terminal_size().columns):
-        print("  " + line)
+    """按省份/直辖市分区打印菜单。"""
+    width = shutil.get_terminal_size().columns
+    grouped = {}
+    for index, (code, label, _) in enumerate(SOURCES, 1):
+        province = SOURCE_PROVINCES.get(code, "海外")
+        grouped.setdefault(province, []).append(f"{index}) {label}（{code}）")
+    for province in PROVINCE_ORDER:
+        entries = grouped.get(province)
+        if not entries:
+            continue
+        header = f"【{province}】"
+        print(header + "─" * max(10, width - _display_width(header)))
+        for line in menuLines(entries, width):
+            print("  " + line)
+    print("【全部】")
+    print("  0) 全部")
 
 
 def selectSources(requested):
@@ -8030,7 +9490,7 @@ def selectSources(requested):
 
 
 PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
-DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "xptb", "hongkouweekly", "fxdzb", "yongchuanwang", "zzxw", "wlrb", "wsb_2", "xdjtb", "voc", "hyqss", "szb_7", "chinateacher", "yqb", "smnews", "ahscb_2", "zzwb", "cnepaper", "szb_6", "chinatradenews", "zqrb", "dianzibao", "szb", "ribao", "wanbao", "szb_2", "szb_3", "rb", "01ny", "01ny_2", "01ny_3", "pdsxww", "pdsxww_2", "szb_4", "szb_5", "zgsyb_2", "zjfzb", "msb", "zjlnb", "daily", "qjwb", "jnyb", "zjjyb", "zjfzb_2", "xyjb", "dzb", "jyb", "222", "zjwb_2", "news", "zyrb_2", "bsrb", "geermurb", "gongyishibao", "222_2", "fcyym", "zgtdjzb", "zgcsb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "zggfb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb", "tjrb", "jwb", "nmgrb", "bfxb", "hhhtrb", "hkrb", "harb", "harb_ha", "hnrb", "ahrb", "gzrb", "gyrb_gy", "gywb", "hbrb", "jlrb", "nxrb", "yinchuanrb", "yinchuanwb", "qhrb", "sxrb", "sxrb_sn", "xarb", "xawb", "csjjdb", "xdbjb", "nfrb", "nd", "hbrb_hb", "ctdsb", "ncxb", "xyrb", "sxrb_3", "sxsb", "esrb", "hgrb", "jzrb_hb", "hsrb_hs", "dcwb", "yicai", "btrb", "gzdaily", "nfgb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "dzrb", "dzrb_dz", "lcrb", "lcwb", "mrdx", "gsrb", "fjrb", "hxdsb_fj", "fjwsb", "jjjjb", "hssb", "fzrb_fz", "fzwb", "zglyb", "jcrb", "ycwb", "yzwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "xxcb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "zhdaily", "zjwb", "ncb", "mzsb", "lnb", "dyrb", "cxrb", "dtrb", "hhrb", "hywb", "czrb", "sdwb", "smrb", "ssrb", "sznews_sz", "tyrb", "tywb", "yqrb", "yqwb", "ggrb", "jrdz", "qdh", "qzrb", "qzwb", "dnzb", "qzwb_qz", "qzsb", "bjrb_bj", "snrb", "mzrb", "yyb", "zgtyb", "dfcxb", "hsrb", "lyb", "ncrb", "tzrb", "zywb", "syrb", "sywb", "dftobacco", "psrb", "jjrb_jj", "tlrb", "bsb", "zzb", "wlb", "wsb", "xhb", "yzb", "gyrb", "stcn", "zgnyb", "wyb", "cfsn", "xyshjj", "zhgnj", "hnrbncb", "jrab", "jmrb", "jmwb", "jzrb", "gsjjrb", "cena", "xxrb", "hngrrb", "mm111", "yyrb", "cjxxb", "scgrrb", "sxworker", "bzrb", "gdkjb", "jb", "xcgbb", "xjrb", "qhzwb", "dhjkb", "dhmsb", "fydaily", "lssb", "jjdb_sd", "zgjjsb", "jxrb_zj", "jnwb", "zjrb", "zjgrrb", "tarb", "xwcb_gd", "xcrb", "xzrb_sx", "wzrb", "wzwb", "wzdsb", "dtxw", "lhrb", "xfrb", "hzdaily", "dskb", "mrsb", "tkp", "wwp", "tkp_os", "wwp_os", "hkcd", "amrb", "exmoo", "zgdyb", "jydb", "zgxfz", "jjckb", "cnpharm", "qxb", "zgsb", "zscqb", "zgxxb", "zgsyb", "zggyb", "cmrnn", "rmzxb", "zgxw", "zgtssb", "zgyz", "cnfund", "zgkxb", "yxkxb", "qnb", "shxwcb", "shfzb", "dfsports", "pudong", "ybrb", "zgcbb", "ctax", "qnzj", "zgggb", "tjb", "rmfyb", "zghjb", "hyrb", "xbfzb", "htrb", "gjlydsb", "yxrb", "gnrb", "fzsb", "pxrb", "hzrb", "mdwb", "ncwb", "yhcb", "ytrb", "altrb", "hainingrb", "xsrb", "nbrb", "nbwb", "xdjb", "jhrb", "jrwb", "dhb", "qjrb_cq", "hnrb_hn", "hhzb", "mnrb", "zzrb_zz", "qjrb", "szqb", "cqcb", "sxrb_2", "sxwb_2", "ycrb_yc", "lzwb", "mbrb", "lzrb_gx", "gzzrb", "trrb", "zyrb_gs", "zgcjb", "nhwb", "hfrb", "hfwb", "jhcb", "chck", "nqnews", "czdaily", "dlrb", "ayrbs", "sqrb_hn", "lbnews", "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "cdm", "zgzyyb", "zzrsb", "cannews", "kpsb", "cgpnews", "cenews", "zhhz", "zrzyb", "zqbao", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "glwb", "qlwb", "hcwb", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "yzwb_zy", "yzlnb", "czwb_hb", "whrb", "wzsb", "sxdsb", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "kzrb", "jlb", "rcb", "dzxqb", "ynlnb"}
+DOMESTIC_SOURCES = {"rmrb", "rmrbhwb", "xptb", "hongkouweekly", "fxdzb", "yongchuanwang", "zzxw", "wlrb", "wsb_2", "xdjtb", "voc", "hyqss", "szb_7", "chinateacher", "yqb", "smnews", "ahscb_2", "zzwb", "cnepaper", "szb_6", "chinatradenews", "zqrb", "dianzibao", "szb", "ribao", "wanbao", "szb_2", "szb_3", "rb", "01ny", "01ny_2", "01ny_3", "pdsxww", "pdsxww_2", "szb_4", "szb_5", "zgsyb_2", "zjfzb", "msb", "zjlnb", "daily", "qjwb", "jnyb", "zjjyb", "zjfzb_2", "xyjb", "dzb", "jyb", "222", "zjwb_2", "news", "zyrb_2", "bsrb", "geermurb", "gongyishibao", "222_2", "fcyym", "zgtdjzb", "zgcsb", "jiefang", "jjrb", "qdrb", "hljrb", "jfjb", "zggfb", "bjnews", "bjrb", "bjwb", "fzxb", "bjsb", "bjqn", "kjrb", "gmrb", "zhdsb", "wzb", "zqb", "tjrb", "jwb", "nmgrb", "bfxb", "hhhtrb", "hkrb", "harb", "harb_ha", "hnrb", "ahrb", "gzrb", "gyrb_gy", "gywb", "hbrb", "jlrb", "nxrb", "yinchuanrb", "yinchuanwb", "qhrb", "sxrb", "sxrb_sn", "xarb", "xawb", "csjjdb", "xdbjb", "nfrb", "nd", "hbrb_hb", "ctdsb", "ncxb", "xyrb", "sxrb_3", "sxsb", "esrb", "hgrb", "jzrb_hb", "hsrb_hs", "dcwb", "yicai", "btrb", "gzdaily", "nfgb", "scrb", "ynrb", "zgwhb", "lnrb", "xhrb", "dzrb", "dzrb_dz", "lcrb", "lcwb", "mrdx", "gsrb", "fjrb", "hxdsb_fj", "fjwsb", "jjjjb", "hssb", "fzrb_fz", "fzwb", "zglyb", "jcrb", "ycwb", "yzwb", "hxdsb", "cnstock", "xmwb", "grrb", "hunanrb", "xxcb", "qdwb", "qdzb", "ngdsb", "xhdsb", "xxxb", "nxfzb", "fzb_ah", "jhsb", "ahsb", "jxrb", "gxrb", "xzrb", "zhdaily", "zjwb", "ncb", "mzsb", "lnb", "dyrb", "cxrb", "dtrb", "hhrb", "hywb", "czrb", "sdwb", "smrb", "ssrb", "sznews_sz", "tyrb", "tywb", "yqrb", "yqwb", "ggrb", "jrdz", "qdh", "qzrb", "qzwb", "dnzb", "qzwb_qz", "qzsb", "bjrb_bj", "snrb", "mzrb", "yyb", "zgtyb", "dfcxb", "hsrb", "lyb", "ncrb", "tzrb", "zywb", "syrb", "sywb", "dftobacco", "psrb", "jjrb_jj", "tlrb", "bsb", "zzb", "wlb", "wsb", "xhb", "yzb", "gyrb", "stcn", "zgnyb", "wyb", "cfsn", "xyshjj", "zhgnj", "hnrbncb", "jrab", "jmrb", "jmwb", "jzrb", "gsjjrb", "cena", "xxrb", "hngrrb", "mm111", "yyrb", "cjxxb", "scgrrb", "sxworker", "bzrb", "gdkjb", "jb", "xcgbb", "xjrb", "qhzwb", "dhjkb", "dhmsb", "fydaily", "lssb", "jjdb_sd", "zgjjsb", "jxrb_zj", "jnwb", "zjrb", "zjgrrb", "tarb", "xwcb_gd", "xcrb", "xzrb_sx", "wzrb", "wzwb", "wzdsb", "dtxw", "lhrb", "xfrb", "hzdaily", "dskb", "mrsb", "tkp", "wwp", "tkp_os", "wwp_os", "hkcd", "amrb", "exmoo", "zgdyb", "jydb", "zgxfz", "jjckb", "cnpharm", "qxb", "zgsb", "zscqb", "zgxxb", "zgsyb", "zgshb", "zgjyb", "zgshb_sh", "zggyb", "cmrnn", "rmzxb", "zgxw", "zgtssb", "zgyz", "cnfund", "zgkxb", "yxkxb", "qnb", "shxwcb", "shfzb", "dfsports", "pudong", "ybrb", "zgcbb", "ctax", "qnzj", "zgggb", "tjb", "rmfyb", "zghjb", "hyrb", "xbfzb", "htrb", "gjlydsb", "yxrb", "gnrb", "fzsb", "pxrb", "hzrb", "mdwb", "ncwb", "yhcb", "ytrb", "altrb", "hainingrb", "xsrb", "nbrb", "nbwb", "xdjb", "jhrb", "jrwb", "dhb", "qjrb_cq", "hnrb_hn", "hhzb", "mnrb", "zzrb_zz", "qjrb", "szqb", "cqcb", "sxrb_2", "sxwb_2", "ycrb_yc", "lzwb", "mbrb", "lzrb_gx", "gzzrb", "trrb", "zyrb_gs", "nhwb", "hfrb", "hfwb", "jhcb", "chck", "nqnews", "czdaily", "dlrb", "ayrbs", "sqrb_hn", "lbnews", "nmgdlb", "jsjjb", "jsfzb", "jnsb", "xzrb_xz", "dscb", "czrb_hb", "hebirb", "zbrb", "zbwb", "ykrb", "cswb", "ytwb", "zzxb", "kmrb", "dssb", "scjjrb", "qhfzb", "lb", "gjdwb", "jjjcb", "jswmb", "cdm", "zgzyyb", "zzrsb", "cannews", "kpsb", "cgpnews", "cenews", "zhhz", "zrzyb", "zqbao", "ccrb", "cdrb", "cdsb", "jndsb", "jxfzb", "hrb", "cswb_cs", "wlmqwb", "xmrb", "xmwb_xm", "syzk", "dlrb_dl", "xmzk", "jtzk", "zmdrb", "tzwb_zmd", "jnrb_jn", "hbqn", "zgfnb", "cqrb", "cqsb", "nyrb", "zgyjglb", "jkb", "lnjkb", "xsjkb", "zhgssb", "xxsb", "ceic", "mzyfz", "zgladb", "rkb", "rmtd", "zyhyb", "mzb", "whb", "whxdx", "hscb", "ngzb", "ddshb", "ngjb", "ngcb", "bhrb", "hzrb_gx", "glrb", "glwb", "qlwb", "hcwb", "jinanrb", "jinansb", "ddjkb", "rkjkb", "shb", "lnrb_hlj", "hebxbqb", "abrb", "xnwb", "zgmhb", "cnfood", "rmydb", "zmdxw", "zgmdb", "tsgb", "lzxqb", "ntrb", "jhwb", "gzjyb", "fxb", "yzdsb", "yzwb_zy", "yzlnb", "czwb_hb", "whrb", "wzsb", "sxdsb", "szb_cq", "kmb", "lpb", "djb", "spbb", "byrb", "ljxq", "wushan", "bnrb", "ddk", "csrb_cq", "wldsb", "hcb", "fdrb", "bbb", "kzrb", "jlb", "rcb", "dzxqb", "ynlnb", "xtrb", "cdrb_hb", "bdrb_bd", "bdwb_bd", "jjwb", "gyrb_sc", "dqrb", "dqwb", "ccwb_cc", "yzwb_yz", "ymwb", "xss", "yinchao", "hrsk", "hdrb", "hdwb", "bzrb_sc", "zjrb_zj", "jjwb_zj", "djwb", "whrb_wuhu", "masrb", "wjwb", "zzwb_sd", "jjwb_jx", "zkrb", "zkwb", "srb", "xywb", "kfrb", "blwb", "szdaily", "gmxw", "lhxw", "mmwb", "szrb_sui", "xywb_xy", "eswb", "jzwb_hb", "syrb_sy", "sywb_sy", "szjy", "barb", "szrb_sui", "strb", "tqqnb", "swrb", "lzwb_gx", "zgkyb", "zgzqb", "yyb_cn", "zgysb", "zgzlb", "nshw", "zgnz", "qiushi", "cgp_ip", "cjb_ip", "rmga", "jtaqzk"}
 
 
 async def main():

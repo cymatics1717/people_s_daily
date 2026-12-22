@@ -27,3 +27,15 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "time"] }
 url = "2"
+pdf-extract = "0.12.1"
+
+# 开发构建不生成调试信息：显著减少链接时间与 target 体积。
+[profile.dev]
+debug = false
+# 去掉符号表，进一步减小体积并加快链接（回溯将只有地址）。
+strip = "symbols"
+
+# 发布构建：跨 crate 优化并去掉符号，显著减小体积。
+[profile.release]
+lto = "thin"
+strip = "symbols"
